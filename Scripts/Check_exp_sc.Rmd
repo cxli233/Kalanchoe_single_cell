@@ -1,0 +1,624 @@
+---
+title: "Check_expression_sc"
+author: "Chenxin Li"
+date: "2026-02-02"
+output: html_notebook
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+# Packages
+```{r}
+library(tidyverse)
+
+library(Seurat)
+
+library(RColorBrewer)
+library(viridis)
+library(patchwork)
+```
+
+# Data
+```{r}
+KDA_leaf <- readRDS("../Data/seurat_objects/KDA_leaf.RDS")
+KDA_leaf 
+
+KDA_sub <- readRDS("../Data/seurat_objects/KDA_sub.RDS")
+KDA_sub
+```
+Leaf: 23095 cells
+Sub: 5830 cells 
+
+## GTF file
+```{r}
+repr_loci <- read_delim("../Data/kda_v1.hc_gene_models.repr.gtf",
+                        delim = "\t", escape_double = F, 
+                        col_names = F, trim_ws = T, skip = 1)
+
+head(repr_loci)
+tail(repr_loci)
+```
+
+```{r}
+repr_locus_nice <- repr_loci %>% 
+  filter(X3 == "gene") %>% 
+  select(X1, X4, X5, X9) %>% 
+  separate(X9, c("gene_id", "ID", "Name"), sep = "; ") %>% 
+  mutate(ID2 = str_extract(ID, "nbis-gene-\\d+")) %>% 
+  mutate(v1_ID = str_sub(Name, start = 7, end = -3)) %>%
+  select(-gene_id, -ID, -Name) %>% 
+  mutate(v1_locus = str_remove(v1_ID, "\\.\\d+$"))
+  
+  
+head(repr_locus_nice)
+```
+
+## All cell clusters 
+```{r}
+DimPlot(KDA_leaf, reduction = "umap", 
+                 label = F, label.size = 5, repel = T, group.by = "cell_type",
+        raster = T, raster.dpi = c(300, 300), size = 5) + 
+  scale_color_manual(values = c(brewer.pal(8, "Accent")[1:3],
+                               brewer.pal(9, "Pastel1")[c(1, 4)], 
+                               "grey80",
+                               brewer.pal(8, "Set2")[c(1:4)],
+                               "grey40")) +
+  theme_void() +
+  theme(
+    text = element_text(size = 8, color = "black"),
+    legend.position = "right",
+    plot.title = element_blank(),
+    legend.key.height = unit(0.5, "lines"),
+    legend.key.width = unit(0.5, "lines")
+  )
+
+
+ggsave("../Results/R_output/UMAP_kda_leaf2.svg", height = 1.8, width = 2.6, bg = "white")
+ggsave("../Results/R_output/UMAP_kda_leaf2.png", height = 1.8, width = 2.6, bg = "white")
+```
+
+
+## Color strip for heatmaps 
+```{r}
+KDA_sub_color_strip <- KDA_sub@meta.data %>% 
+  group_by(seurat_clusters, cell_type) %>% 
+  count() %>% 
+  ungroup() %>% 
+  mutate(seurat_clusters = factor(seurat_clusters, levels = c(
+     0, 2, 7, 10, 11, 21, # ~ Photosynthesis
+     12, 17, # ~ Epidermis
+     6, 13, # ~ Proliferative
+     3, 15, # ~ S phase 
+     4, 8, # ~ Phloem
+     5, # ~ Embryonic Root 
+     9, 16, # ~ Embryonic phloem
+     19, # ~ Embryonic xylem 
+     20, # ~ Meristem
+     1, # ~ Unassigned-1
+     14, # ~ Unassigned-2
+     18 # ~ Unassigned-3
+))) %>% 
+  ggplot(aes(y = "", x = seurat_clusters)) + 
+  geom_tile(aes(fill = cell_type)) + 
+  labs(x = NULL,
+       y = NULL,
+       fill = "cell type") +
+  scale_fill_manual(values = c( brewer.pal(8, "Accent")[c(1, 2)],
+                                brewer.pal(8, "Set2")[c(3, 2, 6, 7, 1)],
+                                brewer.pal(12, "Set3")[c(8)],
+                                brewer.pal(8, "Accent")[c(6)],
+                                "grey80", "grey70", "grey60")) +
+  guides(fill = guide_legend(nrow = 3), order = 1) +
+  theme_classic() +
+  theme(#text = element_text(color = "black"),
+        axis.text = element_blank(),
+        strip.text = element_blank(),
+        axis.line = element_blank(),
+        axis.ticks = element_blank(),
+        legend.key.width = unit(0.7, "lines"),
+        legend.key.height = unit(0.7, "lines"),
+        legend.position = "bottom")
+
+ KDA_sub_color_strip
+```
+
+## UMAP
+```{r}
+DimPlot(KDA_sub, reduction = "umap", 
+                 label = F, label.size = 5, repel = T, group.by = "cell_type", 
+        raster = T, raster.dpi = c(300, 300), size = 5) + 
+  scale_color_manual(values = c( brewer.pal(8, "Accent")[c(1, 2)],
+                                brewer.pal(8, "Set2")[c(3, 2, 6, 7, 1)],
+                                brewer.pal(12, "Set3")[c(8)],
+                                brewer.pal(8, "Accent")[c(6)],
+                                "grey80", "grey70", "grey60")) +
+  theme_void() +
+  theme(
+    text = element_text(size = 8, color = "black"),
+    legend.position = "right",
+    plot.title = element_blank(),
+    legend.key.height = unit(0.5, "lines"),
+    legend.width.height = unit(0.5, "lines")
+  )
+
+ggsave("../Results/R_output/UMAP_kda_sub2.svg", height = 1.8, width = 2.6, bg = "white")
+ggsave("../Results/R_output/UMAP_kda_sub2.png", height = 1.8, width = 2.6, bg = "white")
+```
+
+```{r}
+DimPlot(KDA_sub, reduction = "umap", 
+                 label = F, label.size = 5, repel = T, group.by = "cell_type") + 
+  scale_color_manual(values = c( brewer.pal(8, "Accent")[c(1, 2)],
+                                brewer.pal(8, "Set2")[c(3, 2, 6, 7, 1)],
+                                brewer.pal(12, "Set3")[c(8)],
+                                brewer.pal(8, "Accent")[c(6)],
+                                "grey80", "grey70", "grey60")) +
+  theme_void() +
+  theme(
+    text = element_text(size = 10, color = "black"),
+    legend.position = "right",
+    plot.title = element_blank(),
+    legend.key.height = unit(0.1, "lines"),
+    legend.width.height = unit(0.1, "lines")
+  )
+
+#ggsave("../Results/R_output/UMAP_kda_sub2.svg", height = 1.8, width = 2.6, bg = "white")
+ggsave("../Results/R_output/UMAP_kda_sub2.1.png", height = 4, width = 5, bg = "white")
+```
+
+
+
+
+```{r}
+DimPlot(KDA_sub, reduction = "umap", 
+                 label = T, label.size = 3.75, repel = T, group.by = "seurat_clusters",
+        raster = T, raster.dpi = c(300, 300), size = 10) + 
+  scale_color_manual(values = c(brewer.pal(9, "Greens")[c(4:9)], # Photo
+                                brewer.pal(9, "Purples")[c(4,6)], # Epi
+                                brewer.pal(9, "Blues")[c(4:5)], # Proli
+                                brewer.pal(9, "Oranges")[c(4,6)], # S 
+                                brewer.pal(11, "BrBG")[c(3:4)], # phloem 
+                                brewer.pal(11, "BrBG")[c(1)], # em root 
+                                brewer.pal(11, "BrBG")[c(10:11)], # em phloem
+                                brewer.pal(12, "Set3")[c(8)], # em xy
+                                brewer.pal(8, "Accent")[c(6)], # meristem
+                                "grey80", "grey70", "grey60"),
+                     limits = c(
+     0, 2, 7, 10, 11, 21, # ~ Photosynthesis
+     12, 17, # ~ Epidermis
+     6, 13, # ~ Proliferative
+     3, 15, # ~ S phase 
+     4, 8, # ~ Phloem
+     5, # ~ Embryonic Root 
+     9, 16, # ~ Embryonic phloem
+     19, # ~ Embryonic xylem 
+     20, # ~ Meristem
+     1, # ~ Unassigned-1
+     14, # ~ Unassigned-2
+     18 # ~ Unassigned-3
+                     )) +
+  theme_void() +
+  theme(
+    text = element_text(size = 8, color = "black"),
+    legend.position = "none",
+    plot.title = element_blank(),
+    legend.key.height = unit(0.5, "lines"),
+    legend.width.height = unit(0.5, "lines")
+  )
+
+ggsave("../Results/R_output/UMAP_kda_sub1.svg", height = 1.8, width = 2.6, bg = "white")
+ggsave("../Results/R_output/UMAP_kda_sub1.png", height = 1.8, width = 2.6, bg = "white")
+```
+# Subcluster markers
+```{r}
+sub_markers <- FindAllMarkers(KDA_sub, only.pos = T)
+head(sub_markers)
+```
+
+# LBD19
+```{r}
+LBD19_pangenes <- read_csv("../Results/R_output/IBD19_pangenes.csv")
+head(LBD19_pangenes)
+```
+
+```{r}
+LBD19s <- repr_locus_nice %>% 
+  select(ID2, v1_ID) %>% 
+  inner_join(LBD19_pangenes %>% 
+               select(id), by = c("v1_ID" = "id"))
+
+LBD19s
+```
+
+
+```{r}
+LBD19_dot_data <- DotPlot(KDA_sub, features = LBD19s$ID2)$data 
+head(LBD19_dot_data)
+```
+```{r}
+IDB19_heat <- LBD19_dot_data %>% 
+  left_join(LBD19s, by = c("features.plot" = "ID2")) %>% 
+  ggplot(aes(y = v1_ID, x = id)) +
+  geom_point(aes(size = pct.exp, fill = avg.exp.scaled), shape = 21, color = "white") +
+  # scale_fill_viridis(option = "A", begin = 0, end = 0.9) +
+  scale_fill_gradientn(colors = c("grey90", brewer.pal(n = 9, "YlGnBu")), breaks = c(0, 2)) +
+  guides(size = guide_legend(override.aes = list(fill = "grey40"), order = 1)) +
+  labs(x = "Cluster",
+       y = NULL, 
+       fill = "Avg Exp",
+       size = "% Exp",
+       title = "LBD19 homologs") +
+  theme_classic() +
+  theme(text = element_text(color = "black"),
+        axis.text = element_text(color = "black"),
+        axis.text.y.left = element_text(hjust = 0.5),
+        legend.key.width = unit(0.7, "lines"),
+        legend.key.height = unit(0.7, "lines"),
+        strip.text = element_blank(),
+        legend.position = "top",
+        legend.box = "horizontal")
+
+wrap_plots(IDB19_heat, KDA_sub_color_strip, 
+           nrow = 2,
+           heights = c(1, 0.05))
+
+ggsave("../Results/R_output/LBD19_dot.svg", height = 3.5, width = 7)
+ggsave("../Results/R_output/LBD19_dot.png", height = 3.5, width = 7)
+```
+
+# ATH1
+```{r}
+ATH1_pangenes <- read_csv("../Results/R_output/ATH1_pangenes.csv")
+head(ATH1_pangenes)
+
+ATH1s <- repr_locus_nice %>% 
+  select(ID2, v1_ID) %>% 
+  inner_join(ATH1_pangenes %>% 
+               select(id), by = c("v1_ID" = "id"))
+
+ATH1s
+```
+
+```{r}
+ATH1_dot_data <- DotPlot(KDA_sub, features = ATH1s$ID2)$data 
+head(ATH1_dot_data)
+```
+```{r}
+ATH1_heat <- ATH1_dot_data %>% 
+  left_join(ATH1s, by = c("features.plot" = "ID2")) %>% 
+  ggplot(aes(y = v1_ID, x = id)) +
+  geom_point(aes(size = pct.exp, fill = avg.exp.scaled), shape = 21, color = "white") +
+  # scale_fill_viridis(option = "A", begin = 0, end = 0.9) +
+  scale_fill_gradientn(colors = c("grey90", brewer.pal(n = 9, "YlGnBu")), breaks = c(0, 2)) +
+  guides(size = guide_legend(override.aes = list(fill = "grey40"), order = 1)) +
+  labs(x = "Cluster",
+       y = NULL, 
+       fill = "Avg Exp",
+       size = "% Exp",
+       title = "ATH1 homologs") +
+  theme_classic() +
+  theme(text = element_text(color = "black"),
+        axis.text = element_text(color = "black"),
+        axis.text.y.left = element_text(hjust = 0.5),
+        legend.key.width = unit(0.7, "lines"),
+        legend.key.height = unit(0.7, "lines"),
+        strip.text = element_blank(),
+        legend.position = "top",
+        legend.box = "horizontal")
+
+wrap_plots(ATH1_heat, KDA_sub_color_strip, 
+           nrow = 2,
+           heights = c(1, 0.03))
+
+ggsave("../Results/R_output/ATH1_dot.svg", height = 5, width = 7)
+ggsave("../Results/R_output/ATH1_dot.png", height = 5, width = 7)
+```
+# TFs 
+```{r}
+TFs <- readxl::read_excel("../Data/TFs.xlsx")
+TFs
+```
+
+```{r}
+TFs_nicer <- repr_locus_nice %>% 
+  select(ID2, v1_ID, v1_locus) %>% 
+  inner_join(TFs, by = c("v1_locus" = "Locus_ID"))
+
+TFs_nicer
+```
+
+```{r}
+TFs_dot_data <- DotPlot(KDA_sub, features = TFs_nicer$ID2)$data 
+head(TFs_dot_data)
+```
+
+```{r}
+TFs_heat <- TFs_dot_data %>% 
+  left_join(TFs_nicer, by = c("features.plot" = "ID2")) %>% 
+  ggplot(aes(y = Name, x = id)) +
+  geom_point(aes(size = pct.exp, fill = avg.exp.scaled), shape = 21, color = "white") +
+  # scale_fill_viridis(option = "A", begin = 0, end = 0.9) +
+  scale_fill_gradientn(colors = c("grey90", brewer.pal(n = 9, "YlGnBu")), breaks = c(0, 2)) +
+  guides(size = guide_legend(override.aes = list(fill = "grey40"), order = 1)) +
+  labs(x = "Cluster",
+       y = NULL, 
+       fill = "Avg Exp",
+       size = "% Exp") +
+  theme_classic() +
+  theme(text = element_text(color = "black"),
+        axis.text = element_text(color = "black"),
+        axis.text.y.left = element_text(hjust = 0.5),
+        legend.key.width = unit(0.7, "lines"),
+        legend.key.height = unit(0.7, "lines"),
+        strip.text = element_blank(),
+        legend.position = "top",
+        legend.box = "horizontal",
+        panel.grid.major.y = element_line(color = "grey90"))
+
+TFs_heat
+
+ggsave("../Results/R_output/TF_dot.svg", height = 9, width = 6)
+ggsave("../Results/R_output/TF_dot.png", height = 9, width = 6)
+```
+## SWW for main figure 
+```{r}
+TFs_nicer_SWW <- TFs_nicer %>% 
+  filter(str_detect(Name, "WOX11|WUS|STM")) %>% 
+  mutate(family = case_when(
+    str_detect(Name, "WOX11") ~ "WOX11",
+    str_detect(Name, "STM") ~ "STM",
+    str_detect(Name, "WUS") ~ "WUS"
+  ))
+
+TFs_nicer_SWW
+```
+
+```{r}
+SWW_dot_data <- DotPlot(KDA_sub, features = TFs_nicer_SWW$ID2)$data 
+
+SWW_heat <- SWW_dot_data %>% 
+  left_join(TFs_nicer_SWW, by = c("features.plot" = "ID2")) %>% 
+  ggplot(aes(y = v1_locus, x = id)) +
+  facet_grid(family ~., scales = "free", space = "free") +
+  geom_point(aes(size = pct.exp, fill = avg.exp.scaled), shape = 21, color = "white") +
+  # scale_fill_viridis(option = "A", begin = 0, end = 0.9) +
+  scale_fill_gradientn(colors = c("grey90", brewer.pal(n = 9, "YlGnBu")), breaks = c(0, 2)) +
+  guides(size = guide_legend(override.aes = list(fill = "grey40"), order = 1)) +
+  labs(x = "Cluster",
+       y = NULL, 
+       fill = "Avg Exp",
+       size = "% Exp") +
+  theme_classic() +
+  theme(text = element_text(color = "black", size = 8),
+        axis.text = element_text(color = "black"),
+        axis.text.y.left = element_text(hjust = 0.5),
+        legend.key.width = unit(0.7, "lines"),
+        legend.key.height = unit(0.7, "lines"),
+        strip.background = element_blank(),
+        strip.text = element_text(face = "italic"),
+        legend.position = "top",
+        legend.box = "horizontal",
+        panel.grid.major = element_line(color = "grey90"))
+
+wrap_plots(SWW_heat, 
+           KDA_sub_color_strip +
+             guides(fill = guide_legend(nrow = 4)), 
+           nrow = 2,
+           heights = c(1, 0.03)) &
+  theme(legend.title.position = "top")
+
+ggsave("../Results/R_output/SWW_dot.svg", height = 5, width = 4)
+ggsave("../Results/R_output/SWW_dot.png", height = 5, width = 4)
+```
+
+# All WUS and WOX TFs  
+```{r}
+WUS_hits <- read_csv("../Data/AT2G17950.1.csv", col_names = F)
+head(WUS_hits)
+```
+```{r}
+WUS_hits <- WUS_hits %>% 
+  filter(str_detect(X1, "Kalda")) %>% 
+  mutate(v1_locus = str_remove_all(X1, "\\.\\d+$"))
+
+head(WUS_hits)
+```
+
+```{r}
+WUS_hits_nicer <- repr_locus_nice %>% 
+  select(ID2, v1_ID, v1_locus) %>% 
+  inner_join(WUS_hits, by = "v1_locus") %>% 
+  arrange(v1_ID) %>% 
+  mutate(clade = case_when(
+    str_detect(v1_ID, "08.G0004|01dG000330.1") ~ "WOX3",
+    str_detect(v1_ID, "06.G008") ~ "WUS",
+    str_detect(v1_ID, "09.G015410|18dG008790.1|09cG015230.1|09dG014940.1|09bG015000.1") ~ "WOX1",
+    str_detect(v1_ID, "03dG001290|03aG001340|03cG001310|03bG001300|02dG022070|02aG021840|02bG022190|02cG022040") ~ "WOX2",
+    str_detect(v1_ID, "15aG010130|15cG010040|15dG009940|15bG010010") ~ "WOX4",
+    str_detect(v1_ID, "02cG015610|02bG015560|02aG015650|02dG015900") ~ "WOX5/7",
+    str_detect(v1_ID, "01cG031220|01bG030490|01aG031480") ~ "WOX6", 
+    str_detect(v1_ID, "13bG001200|13cG001300|13aG001410|13dG001330|12dG001150|12aG001070|12bG001160|12cG001170") ~ "WOX8/9",
+    str_detect(v1_ID, "08dG009790|08bG009700|08cG010270|08aG009940") ~ "WOX11/12", 
+    str_detect(v1_ID, "05bG012200|05dG012180|05aG011760|05cG011900") ~ "WOX10/13/14" ,
+    str_detect(v1_ID, "06dG012010|06aG011780|06cG012130|06bG011930") ~ "WOX10/13/14" ,
+    str_detect(v1_ID, "10aG011330|10cG011250|10bG010960|10dG012010") ~ "WOX10/13/14" ,
+    T ~ "Outgroup"
+  )) 
+  
+
+WUS_hits_nicer %>% 
+  filter(clade == "WOX10/13/14")
+```
+
+## Plot 
+```{r}
+wus_dot_data <- DotPlot(KDA_sub, features = WUS_hits_nicer$ID2)$data 
+head(wus_dot_data)
+```
+```{r}
+wus_heat <- wus_dot_data %>% 
+  left_join(WUS_hits_nicer, by = c("features.plot" = "ID2")) %>% 
+  filter(clade != "Outgroup") %>% 
+  ggplot(aes(y = v1_locus, x = id)) +
+  geom_point(aes(size = pct.exp, fill = avg.exp.scaled), shape = 21, color = "white") +
+  facet_grid(clade ~., scales = "free", space = "free") +
+  # scale_fill_viridis(option = "A", begin = 0, end = 0.9) +
+  scale_fill_gradientn(colors = c("grey90", brewer.pal(n = 9, "YlGnBu")), breaks = c(0, 2)) +
+  guides(size = guide_legend(override.aes = list(fill = "grey40"), order = 1)) +
+  labs(x = "Cluster",
+       y = NULL, 
+       fill = "Avg Exp",
+       size = "% Exp") +
+  theme_classic() +
+  theme(text = element_text(color = "black"),
+        axis.text = element_text(color = "black"),
+        axis.text.y.left = element_text(hjust = 0.5),
+        legend.key.width = unit(0.7, "lines"),
+        legend.key.height = unit(0.7, "lines"),
+        strip.background = element_blank(),
+        strip.text.y.right = element_text(face = "italic", angle = 0, hjust = 0.5),
+        legend.position = "top",
+        legend.box = "horizontal",
+        panel.grid.major.y = element_line(color = "grey90"))
+
+wus_heat
+
+ggsave("../Results/R_output/wus_wox_dot.svg", height = 9, width = 6)
+ggsave("../Results/R_output/wus_wox_dot.png", height = 9, width = 6)
+```
+```{r}
+wus_dot_data %>% 
+  left_join(WUS_hits_nicer, by = c("features.plot" = "ID2")) %>% 
+  filter(clade == "Outgroup") %>% 
+  ggplot(aes(y = v1_locus, x = id)) +
+  geom_point(aes(size = pct.exp, fill = avg.exp.scaled), shape = 21, color = "white") +
+  # scale_fill_viridis(option = "A", begin = 0, end = 0.9) +
+  scale_fill_gradientn(colors = c("grey90", brewer.pal(n = 9, "YlGnBu")), breaks = c(0, 2)) +
+  guides(size = guide_legend(override.aes = list(fill = "grey40"), order = 1)) +
+  labs(x = "Cluster",
+       y = NULL, 
+       fill = "Avg Exp",
+       size = "% Exp") +
+  theme_classic() +
+  theme(text = element_text(color = "black"),
+        axis.text = element_text(color = "black"),
+        axis.text.y.left = element_text(hjust = 0.5),
+        legend.key.width = unit(0.7, "lines"),
+        legend.key.height = unit(0.7, "lines"),
+        strip.background = element_blank(),
+        strip.text.y.right = element_text(face = "italic", angle = 0, hjust = 0.5),
+        legend.position = "top",
+        legend.box = "horizontal",
+        panel.grid.major.y = element_line(color = "grey90"))
+
+ggsave("../Results/R_output/HD_outgroup_dot.svg", height = 9, width = 6)
+ggsave("../Results/R_output/HD_outgroup_dot.png", height = 9, width = 6)
+```
+# PLT1 hits
+```{r}
+PLT_hits <- read_csv("../Data/AT3G20840.1.csv", col_names = F)
+head(PLT_hits)
+```
+
+```{r}
+PLT_hits <- PLT_hits %>% 
+  filter(str_detect(X1, "Kalda")) %>% 
+  mutate(v1_locus = str_remove_all(X1, "\\.\\d+$"))
+
+head(PLT_hits)
+```
+
+```{r}
+PLT_hits_nicer <- repr_locus_nice %>% 
+  select(ID2, v1_ID, v1_locus) %>% 
+  inner_join(PLT_hits, by = "v1_locus")  %>% 
+  arrange(X1)
+
+PLT_hits_nicer
+```
+
+## Plot 
+```{r}
+plt_dot_data <- DotPlot(KDA_sub, features = PLT_hits_nicer$ID2)$data 
+head(plt_dot_data)
+```
+```{r}
+plt_dot_data %>% 
+  left_join(PLT_hits_nicer, by = c("features.plot" = "ID2")) %>% 
+  ggplot(aes(y = v1_locus, x = id)) +
+  geom_point(aes(size = pct.exp, fill = avg.exp.scaled), shape = 21, color = "white") +
+  # scale_fill_viridis(option = "A", begin = 0, end = 0.9) +
+  scale_fill_gradientn(colors = c("grey90", brewer.pal(n = 9, "YlGnBu")), breaks = c(0, 2)) +
+  guides(size = guide_legend(override.aes = list(fill = "grey40"), order = 1)) +
+  labs(x = "Cluster",
+       y = NULL, 
+       fill = "Avg Exp",
+       size = "% Exp") +
+  theme_classic() +
+  theme(text = element_text(color = "black"),
+        axis.text = element_text(color = "black"),
+        axis.text.y.left = element_text(hjust = 0.5),
+        legend.key.width = unit(0.7, "lines"),
+        legend.key.height = unit(0.7, "lines"),
+        strip.background = element_blank(),
+        strip.text.y.right = element_text(face = "italic", angle = 0, hjust = 0.5),
+        legend.position = "top",
+        legend.box = "horizontal",
+        panel.grid.major.y = element_line(color = "grey90"))
+
+ggsave("../Results/R_output/plt_dot.svg", height = 9, width = 6)
+ggsave("../Results/R_output/plt_dot.png", height = 9, width = 6)
+```
+# Check leaf-expressed TFs
+Only using haplotype b 
+```{r}
+TF_b <- read_delim("../Results/TFs/TFs.hap.b.bed", delim = "\t", col_names = F)
+head(TF_b)
+```
+
+```{r}
+leaf_expressed_TFs <- repr_locus_nice %>% 
+  filter(ID2 %in% row.names(KDA_sub)) %>% 
+  filter(v1_ID %in% TF_b$X1)
+
+head(leaf_expressed_TFs)
+```
+
+~86% of genes expressed in leaf. 
+1566 TFs / 1848 TFs expressed in leaf = 84% expressed in leaf. 
+
+## TF size distribution 
+```{r}
+TF_b_lengths <- TF_b %>% 
+  filter(X1 %in% leaf_expressed_TFs$v1_ID) %>% 
+  mutate(CDS = X3 * 3) 
+
+TF_b_lengths %>% 
+  ggplot(aes(x = CDS)) +
+  geom_histogram(bins = 100) +
+  theme_classic()
+```
+```{r}
+TF_b_lengths$CDS %>% min()
+TF_b_lengths$CDS %>% max()
+
+quantile(TF_b_lengths$CDS)
+mean(TF_b_lengths$CDS)
+```
+# Check RNA abundance 
+```{r}
+head(KDA_sub@meta.data) 
+
+KDA_sub@meta.data |> 
+  filter(str_detect(cell_type, "Meri|Epi|Photo")) |> 
+  ggplot(aes(y = cell_type, x = nCount_RNA)) +
+  ggbeeswarm::geom_quasirandom(alpha = 0.2) +
+  geom_boxplot(fill = NA) +
+  labs(x = "UMI/cell",
+       y= " cell type") +
+  theme_classic()
+  
+```
+

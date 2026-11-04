@@ -1,0 +1,96 @@
+---
+title: "GeneTrees"
+author: "Chenxin Li"
+date: "2026-05-13"
+output: html_notebook
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+# Packages
+```{r}
+library(tidyverse)
+library(readxl)
+
+library(RColorBrewer)
+library(viridis)
+library(rcartocolor)
+library(svglite)
+
+library(patchwork)
+
+library(ggtree)
+library(treeio)
+```
+# WUS/WOX tree
+```{r}
+wox_tree <- read.tree("../Results/Phylogeny/AT2G17950.1_redraw.nwk")
+wox_tree
+```
+```{r}
+Tip_table_wox <- data.frame(
+  label = wox_tree$tip.label
+) %>% 
+  mutate(label_2 = case_when(
+    str_detect(label, "^AT") ~ str_sub(label, start = 1, end = 9),
+    T ~ str_remove_all(label, "\\.\\d+$")
+  )) %>% 
+  mutate(label_3 = case_when(
+    str_detect(label, "AT2G17950") ~ "AtWUS", 
+    str_detect(label, "AT3G18010") ~ "AtWOX1",
+    str_detect(label, "AT5G59340") ~ "AtWOX2", 
+    str_detect(label, "AT2G28610") ~ "AtWOX3", 
+    str_detect(label, "AT1G46480") ~ "AtWOX4", 
+    str_detect(label, "AT3G11260") ~ "AtWOX5", 
+    str_detect(label, "AT2G01500") ~ "AtWOX6", 
+    str_detect(label, "AT5G05770") ~ "AtWOX7", 
+    str_detect(label, "AT5G45980") ~ "AtWOX8", 
+    str_detect(label, "AT2G33880") ~ "AtWOX9", 
+    str_detect(label, "AT1G20710") ~ "AtWOX10", 
+    str_detect(label, "AT3G03660") ~ "AtWOX11", 
+    str_detect(label, "AT5G17810") ~ "AtWOX12", 
+    str_detect(label, "AT4G35550") ~ "AtWOX13", 
+    str_detect(label, "AT1G20700") ~ "AtWOX14",
+    T ~ str_remove_all(label, "\\.\\d+$")
+  )) %>%
+  mutate(species = case_when(
+    str_detect(label, "^AT") ~ "A. thaliana",
+    T ~ "K. daigremontiana"
+  ))
+  
+Tip_table_wox
+```
+
+```{r}
+wox_tree_nice <- full_join(
+  wox_tree, Tip_table_wox, by = "label"
+)
+```
+
+# Plot 
+```{r}
+wox_tree_nice %>% 
+  ggtree(
+    # layout = "circular"
+  ) +
+  geom_tippoint(aes(color = species), size = 3) +
+  geom_tiplab(aes(label = label_3), size = 3, fontface = "italic") +
+  geom_nodelab(aes(
+                  subset = label >= 0.7, 
+                  label = label),
+               size = 2, geom = "text", hjust = 1.3, vjust = -0.75) +
+  scale_color_manual(values = c(brewer.pal(8, "Set2")[c(1, 2, 4)])) +
+  labs(color = "species") +
+  scale_x_continuous(limits = c(0, 5)) +
+  # theme_tree2() +
+  theme(
+   legend.position = c(0.7, 0.5),
+   legend.text = element_text(face = "italic", size = 10)
+  ) 
+
+ggsave("../Results/R_output/wox_tree.svg", height = 10, width = 8)
+ggsave("../Results/R_output/wox_tree.png", height = 10, width = 8)
+```
+

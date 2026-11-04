@@ -1,0 +1,1323 @@
+---
+title: "KDA_leaf_pipseq1"
+author: "Chenxin Li"
+date: "2025-04-01"
+output: html_notebook
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+# packages
+```{r}
+library(tidyverse)
+library(Seurat) 
+
+library(readxl)
+
+library(RColorBrewer)
+library(viridis)
+library(rcartocolor)
+
+library(patchwork)
+```
+
+# Read starsolo output 
+```{r}
+AG_raw <- Read10X("../Results/KDA_AG_solo_out2/raw/")
+AH_raw <- Read10X("../Results/KDA_AH_solo_out2/raw/")
+```
+
+
+```{r}
+AG <- CreateSeuratObject(counts = AG_raw, min.cells = 3, min.features = 500,
+                         project = "AG") 
+
+AH <- CreateSeuratObject(counts = AH_raw, min.cells = 3, min.features = 500,
+                         project = "AH") 
+```
+
+```{r}
+AG
+AH
+```
+
+# Filtering
+```{r}
+blank <- data.frame(
+  x = 1:10,
+  y = 1:10
+) %>% 
+  ggplot(aes(x = x, y = y)) +
+  theme_void()
+```
+
+## AG
+```{r}
+AG_scatter <- AG@meta.data %>% 
+  filter(nCount_RNA > 1500) %>% 
+  ggplot(aes(x = nCount_RNA, y = nFeature_RNA)) +
+  geom_point(alpha = 0.5) +
+  geom_vline(xintercept = 2000, color = "red2") +
+  geom_vline(xintercept = 30000, color = "red2") +
+  geom_hline(yintercept = 800, color = "blue1") +
+  geom_hline(yintercept = 12000, color = "blue1") +
+  scale_x_log10() +
+  scale_y_log10() +
+  theme_classic()
+
+AG_hist1 <- AG@meta.data %>% 
+  filter(nCount_RNA > 1500) %>% 
+  ggplot(aes(x = nCount_RNA)) +
+  geom_histogram(bins = 100) +
+  geom_vline(xintercept = 2000, color = "red2") +
+  geom_vline(xintercept = 30000, color = "red2") +
+  scale_x_log10() +
+  theme_classic()
+
+AG_hist2 <- AG@meta.data %>% 
+  filter(nCount_RNA > 1500) %>% 
+  ggplot(aes(x = nFeature_RNA)) +
+  geom_histogram(bins = 100) +
+  geom_vline(xintercept = 800, color = "blue1") +
+  geom_vline(xintercept = 12000, color = "blue1") +
+  scale_x_log10() +
+  theme_classic() +
+  coord_flip()
+
+wrap_plots(
+  AG_hist1, blank,
+  AG_scatter, AG_hist2,
+  nrow = 2, ncol = 2, 
+  widths = c(1, 0.4), 
+  heights = c(0.2, 1)
+)
+
+ggsave("../Results/R_output/AG_filtering.svg", height = 4, width = 5.5, bg = "white")
+ggsave("../Results/R_output/AG_filtering.png", height = 4, width = 5.5, bg = "white")
+```
+
+## AH
+```{r}
+AH_scatter <- AH@meta.data %>% 
+  filter(nCount_RNA > 1500) %>% 
+  ggplot(aes(x = nCount_RNA, y = nFeature_RNA)) +
+  geom_point(alpha = 0.5) +
+  geom_vline(xintercept = 2000, color = "red2") +
+  geom_vline(xintercept = 30000, color = "red2") +
+  geom_hline(yintercept = 800, color = "blue1") +
+  geom_hline(yintercept = 12000, color = "blue1") +
+  scale_x_log10() +
+  scale_y_log10() +
+  theme_classic()
+
+AH_hist1 <- AH@meta.data %>% 
+  filter(nCount_RNA > 1500) %>% 
+  ggplot(aes(x = nCount_RNA)) +
+  geom_histogram(bins = 100) +
+  geom_vline(xintercept = 2000, color = "red2") +
+  geom_vline(xintercept = 30000, color = "red2") +
+  scale_x_log10() +
+  theme_classic()
+
+AH_hist2 <- AH@meta.data %>% 
+  filter(nCount_RNA > 1500) %>% 
+  ggplot(aes(x = nFeature_RNA)) +
+  geom_histogram(bins = 100) +
+  geom_vline(xintercept = 800, color = "blue1") +
+  geom_vline(xintercept = 12000, color = "blue1") +
+  scale_x_log10() +
+  theme_classic() +
+  coord_flip()
+
+wrap_plots(
+  AH_hist1, blank,
+  AH_scatter, AH_hist2,
+  nrow = 2, ncol = 2, 
+  widths = c(1, 0.4), 
+  heights = c(0.2, 1)
+)
+
+ggsave("../Results/R_output/AH_filtering.svg", height = 4, width = 5.5, bg = "white")
+ggsave("../Results/R_output/AH_filtering.png", height = 4, width = 5.5, bg = "white")
+```
+
+```{r}
+AG_sub <- subset(AG, subset = nFeature_RNA > 2000 &
+                   nCount_RNA > 1000)
+
+AG_sub
+```
+
+
+```{r}
+AH_sub <- subset(AH, subset = nFeature_RNA > 2000 &
+                   nCount_RNA > 1000)
+
+AH_sub
+```
+
+ 
+# Summary
+```{r}
+lib_summary <- data.frame(
+  ID = c("AG", "AH"),
+  cells = c(ncol(AG_sub), 
+            ncol(AH_sub)),
+  median_UMI = c(summary(AG_sub$nCount_RNA)[3],
+                 summary(AH_sub$nCount_RNA)[3]),
+  median_genes = c(summary(AG_sub$nFeature_RNA)[3],
+                   summary(AH_sub$nFeature_RNA)[3])
+)
+
+lib_summary
+```
+
+```{r}
+write_excel_csv(lib_summary, "../Results/R_output/KDA_AG_AH_summary2.csv")
+```
+
+# Normalize, find variable features
+```{r}
+AG_sub <- NormalizeData(AG_sub, normalization.method = "LogNormalize", scale.factor = 10000)
+AH_sub <- NormalizeData(AH_sub, normalization.method = "LogNormalize", scale.factor = 10000)
+```
+```{r}
+AG_sub <- FindVariableFeatures(AG_sub, selection.method = "vst", nfeatures = 3000)
+AH_sub <- FindVariableFeatures(AH_sub, selection.method = "vst", nfeatures = 3000)
+```
+
+# Integrate
+```{r}
+leaf.RNA.list <- list(AG_sub, AH_sub)
+l.features <- SelectIntegrationFeatures(object.list = leaf.RNA.list, nfeatures = 3000)
+l.anchors <- FindIntegrationAnchors(object.list = leaf.RNA.list, anchor.features = l.features) 
+```
+
+# Scale data
+```{r}
+KDA_leaf <- IntegrateData(anchorset = l.anchors)
+
+KDA_leaf <- ScaleData(KDA_leaf, verbose = F)
+
+KDA_leaf@meta.data$run <- KDA_leaf@meta.data$orig.ident
+
+KDA_leaf@meta.data %>% 
+  group_by(run) %>% 
+  dplyr::count()
+```
+ 
+
+# PCA
+```{r}
+KDA_leaf <- RunPCA(KDA_leaf, verbose = FALSE, npcs = 50) # run PCA
+
+DimPlot(KDA_leaf, reduction = "pca", cols = brewer.pal(8, "Set2")[c(1:3)],
+        split.by = "run", group.by = "run") +
+theme(
+  legend.position = "none"
+)
+```
+
+# UMAP
+```{r}
+KDA_leaf <- RunUMAP(KDA_leaf, dims = 1:30, 
+                     min.dist = 0.001, repulsion.strength = 1, 
+                     n.neighbors = 30, spread = 1
+                    ) 
+```
+
+```{r}
+KDA_leaf <- FindNeighbors(KDA_leaf, reduction = "pca", dims = 1:50)
+KDA_leaf <- FindClusters(KDA_leaf, resolution = 0.5)
+```
+
+```{r}
+leaf_UMAP <- DimPlot(KDA_leaf, reduction = "umap", 
+                 label = T, label.size = 5, repel = T) + 
+  theme_void() +
+  theme(
+    text = element_text(size = 14, color = "black", face = "bold"),
+    legend.position = "none"
+  )
+
+leaf_UMAP
+
+ggsave("../Results/R_output/UMAP_kda_leaf.svg", height = 3, width = 3, bg = "white")
+ggsave("../Results/R_output/UMAP_kda_leaf.png", height = 3, width = 3, bg = "white")
+```
+```{r}
+DimPlot(KDA_leaf, reduction = "umap", 
+        label = T, label.size = 5, repel = T, split.by = "run") +
+  theme_void() +
+  theme(
+    text = element_text(size = 14, color = "black"),
+    legend.position = "none",
+    title = element_text(size = 10)
+  ) +
+  ggtitle("Grouped by replicates\n")  
+
+ggsave("../Results/R_output/UMAP_kda_leaf_by_rep.svg", height = 3, width = 8, bg = "white")
+ggsave("../Results/R_output/UMAP_kda_leaf_by_rep.png", height = 3, width = 8, bg = "white")
+```
+
+# Genome data 
+## Representative loci 
+```{r}
+repr_loci <- read_delim("../Data/kda_v1.hc_gene_models.repr.gtf",
+                        delim = "\t", escape_double = F, 
+                        col_names = F, trim_ws = T, skip = 1)
+
+head(repr_loci)
+tail(repr_loci)
+```
+```{r}
+repr_locus_nice <- repr_loci %>% 
+  filter(X3 == "gene") %>% 
+  select(X1, X4, X5, X9) %>% 
+  separate(X9, c("gene_id", "ID", "Name"), sep = "; ") %>% 
+  mutate(ID2 = str_extract(ID, "nbis-gene-\\d+")) %>% 
+  mutate(v1_ID = str_sub(Name, start = 7, end = -3)) %>%
+  select(-gene_id, -ID, -Name) %>% 
+  mutate(v1_locus = str_remove(v1_ID, "\\.\\d+$"))
+  
+  
+head(repr_locus_nice)
+```
+## Functional annotation 
+```{r}
+func_anno <- read_delim("../Data/kda_v1_anno/kda_v1.functional_annotation.txt",
+                        delim = "\t", col_names = F)
+
+func_anno <- func_anno %>% 
+  rename(v1_ID = X1)
+
+head(func_anno)
+```
+```{r}
+DefaultAssay(KDA_leaf) <- "RNA"
+
+leaf_expressed_genes <- row.names(KDA_leaf) %>% 
+  as.data.frame() %>% 
+  dplyr::rename(gene = ".") %>% 
+  left_join(repr_locus_nice, by = c("gene"="ID2")) %>% 
+  left_join(func_anno, by = c("v1_ID")) 
+
+head(leaf_expressed_genes)
+```
+
+# de novo marker genes?
+```{r}
+all_makers_leaf <- FindAllMarkers(KDA_leaf, only.pos = T, verbose = F)
+```
+
+```{r}
+all_makers_leaf_nice <- all_makers_leaf %>% 
+  filter(p_val_adj < 0.05) %>% 
+  left_join(repr_locus_nice, by = c("gene" = "ID2")) %>% 
+  left_join(func_anno, by = c("v1_ID"))
+
+head(all_makers_leaf_nice)
+
+write_excel_csv(all_makers_leaf_nice, "../Results/R_output/all_markers_leaf_nice.csv")
+```
+ 
+# Output expression matrix
+```{r}
+leaf_matrix <- AverageExpression(KDA_leaf, assays = "RNA")$RNA
+leaf_matrix_nice <- leaf_matrix %>% 
+  as.data.frame() %>% 
+  mutate(ID2 = row.names(.)) %>% 
+  left_join(repr_locus_nice, by = "ID2") %>% 
+  left_join(func_anno, by = c("v1_ID")) 
+
+head(leaf_matrix_nice)
+
+write_excel_csv(leaf_matrix_nice, "../Results/R_output/KDA_leaf_sc_matrix.csv")
+```
+
+# Cell type assisgnment
+ 
+- Non-embryonic 
+* 0, 15 ~ Epidermis
+* 1, 2, 3, 6, 7, 13 ~ Mesophyll
+* 9 ~ Gravitropism 
+* 11 ~ Pigmented 
+* 16 ~ Metallothionein
+
+- Proliferative/embryonic 
+* 4 ~ PLT+
+* 5 ~ Unassigned-1
+* 8 ~ S phase  
+* 10 ~ Mitosis-1
+* 14 ~ Mitosis-2
+* 12 ~ WOX + 
+* 17 ~ Unassigned-2
+
+```{r}
+leaf_markers <- read_excel("../Data/leaf_markers_2025_04_03.xlsx")
+
+leaf_markers2 <- leaf_markers %>% 
+  left_join(leaf_expressed_genes %>% 
+              select(-X2), by = "v1_locus")
+
+leaf_markers2
+```
+```{r}
+levels(KDA_leaf) <- c(
+ 1, 2, 3, 6, 7, 13, # ~ Mesophyll
+ 0, 15, # ~ Epidermis
+ 9, # ~ Gravitropism 
+ 11, # ~ Pigmented 
+ 16, # ~ Metallothionein
+ 5, # ~ Unassigned-1
+ 4, # ~ PLT+
+ 8, # ~ S phase  
+ 10,  # ~ Mitosis-1
+ 14,  # ~ Mitosis-2
+ 12, # ~ WOX + 
+ 17 # ~ Unassigned-2
+)
+
+KDA_leaf@meta.data <- KDA_leaf@meta.data %>% 
+  mutate(class = case_when(
+    seurat_clusters %in% c(0, 15, 1, 2, 3, 6, 7, 13, 9, 11, 16) ~ "leaf",
+    T ~ "proliferative/embryonic"
+  )) %>% 
+  mutate(cell_type = case_when(
+    seurat_clusters %in% c(1, 2, 3, 6, 7, 13) ~ "Mesophyll",
+    seurat_clusters %in% c(0, 15) ~ "Epidermis",
+    seurat_clusters %in% c(9) ~ "Gravitropism",   
+    seurat_clusters == 11 ~ "Pigmented",
+    seurat_clusters == 16 ~ "Metallothionein",
+    seurat_clusters == 5 ~ "Unassigned-1",
+    seurat_clusters == 4 ~ "PLT+",
+    seurat_clusters == 8 ~ "S phase",
+    seurat_clusters %in% c(10, 14) ~ "Mitosis",
+    seurat_clusters == 12 ~ "WOX+",
+    seurat_clusters == 17 ~ "Unassigned-2"
+  )) %>% 
+  mutate(cell_type = factor(cell_type, levels = c(
+    "Mesophyll", "Epidermis", "Gravitropism",
+    "Pigmented", "Metallothionein", "Unassigned-1", 
+    "PLT+", "S phase", "Mitosis", 
+    "WOX+", "Unassigned-2"
+  )))
+
+KDA_leaf@meta.data %>% 
+  group_by(cell_type) %>% 
+  count()
+```
+
+```{r}
+leaf_marker_dot_data <- DotPlot(KDA_leaf, features = leaf_markers2$gene)$data 
+head(leaf_marker_dot_data)
+```
+
+```{r}
+leaf_marker_heat <- leaf_marker_dot_data %>% 
+  left_join(leaf_markers2, by = c("features.plot" = "gene")) %>% 
+  mutate(v1_locus = reorder(v1_locus, - Order)) %>% 
+  ggplot(aes(y = v1_locus, x = id)) +
+  geom_point(aes(size = pct.exp, fill = avg.exp.scaled), shape = 21, color = "white") +
+  # scale_fill_viridis(option = "A", begin = 0, end = 0.9) +
+  scale_fill_gradientn(colors = c("grey90", brewer.pal(n = 9, "YlGnBu"))) +
+  guides(size = guide_legend(override.aes = list(fill = "grey40"), order = 1)) +
+  labs(x = "Cluster",
+       y = NULL, 
+       fill = "Avg Exp",
+       size = "% Exp",
+       title = "Marker genes") +
+  theme_classic() +
+  theme(text = element_text(color = "black"),
+        axis.text = element_text(color = "black"),
+        axis.text.y.left = element_text(hjust = 0.5),
+        legend.key.width = unit(0.7, "lines"),
+        legend.key.height = unit(0.7, "lines"),
+        strip.text = element_blank(),
+        legend.position = "top",
+        legend.box = "horizontal")
+
+leaf_marker_heat
+```
+
+```{r}
+KDA_leaf_color_strip <- KDA_leaf@meta.data %>% 
+  group_by(seurat_clusters, cell_type) %>% 
+  count() %>% 
+  ungroup() %>% 
+  mutate(seurat_clusters = factor(seurat_clusters, levels = c(
+  1, 2, 3, 6, 7, 13, # ~ Mesophyll
+  0, 15, # ~ Epidermis
+  9, # ~ Gravitropism 
+  11, # ~ Pigmented 
+  16, # ~ Metallothionein
+  5, # ~ Unassigned-1
+  4, # ~ PLT+
+  8, # ~ S phase  
+  10,  # ~ Mitosis-1
+  14,  # ~ Mitosis-2
+  12, # ~ WOX + 
+  17 # ~ Unassigned-2
+))) %>% 
+  ggplot(aes(y = "", x = seurat_clusters)) + 
+  geom_tile(aes(fill = cell_type)) + 
+  labs(x = NULL,
+       y = NULL,
+       fill = "cell type") +
+  scale_fill_manual(values = c(brewer.pal(8, "Accent")[1:3],
+                               brewer.pal(9, "Pastel1")[c(1, 4)], 
+                               "grey80",
+                               brewer.pal(8, "Set2")[c(1:4)],
+                               "grey40")) +
+  guides(fill = guide_legend(nrow = 3), order = 1) +
+  theme_classic() +
+  theme(#text = element_text(color = "black"),
+        axis.text = element_blank(),
+        strip.text = element_blank(),
+        axis.line = element_blank(),
+        axis.ticks = element_blank(),
+        legend.position = "bottom",
+        legend.key.height = unit(0.7, "lines"),
+        legend.key.width = unit(0.7, "lines")
+        )
+```
+
+```{r}
+marker_symbol <- leaf_marker_dot_data %>% 
+  left_join(leaf_markers2, by = c("features.plot" = "gene")) %>% 
+  mutate(v1_locus = reorder(v1_locus, - Order)) %>% 
+  filter(id == 0) %>% 
+  ggplot(aes(x = "", y = v1_locus)) +
+  geom_text(aes(label = symbol), fontface = "italic") +
+  labs(x = NULL,
+       y = NULL) +
+  theme_classic() +
+  theme(#text = element_text(color = "black"),
+        axis.text = element_blank(),
+        axis.ticks.x = element_blank(),
+        strip.text = element_blank(),
+        axis.line = element_blank(),
+        legend.key.height = unit(0.7, "lines"),
+        legend.key.width = unit(0.7, "lines"))
+
+# marker_symbol
+
+wrap_plots(leaf_marker_heat, marker_symbol, KDA_leaf_color_strip, 
+           design = c("AB
+                       C#"),
+           heights = c(1, 0.03),
+           widths = c(1, 0.2))
+
+ggsave("../Results/R_output/marker_genes_dotplot.svg", height = 7, width = 8)
+ggsave("../Results/R_output/marker_genes_dotplot.png", height = 7, width = 8)
+```
+## UMAP2
+```{r}
+leaf_UMAP2 <- DimPlot(KDA_leaf, reduction = "umap", 
+                 label = F, label.size = 5, repel = T, group.by = "cell_type") + 
+  scale_color_manual(values = c(brewer.pal(8, "Accent")[1:3],
+                               brewer.pal(9, "Pastel1")[c(1, 4)], 
+                               "grey80",
+                               brewer.pal(8, "Set2")[c(1:4)],
+                               "grey40")) +
+  theme_void() +
+  theme(
+    text = element_text(size = 10, color = "black"),
+    legend.position = "right",
+    plot.title = element_blank()
+  )
+
+leaf_UMAP2
+
+ggsave("../Results/R_output/UMAP_kda_leaf2.svg", height = 3, width = 4, bg = "white")
+ggsave("../Results/R_output/UMAP_kda_leaf2.png", height = 3, width = 4, bg = "white")
+```
+
+
+```{r}
+saveRDS(KDA_leaf, "../Results/R_output/KDA_leaf.RDS")
+KDA_leaf <- readRDS("../Results/R_output/KDA_leaf.RDS")
+```
+
+# Which clusters are embryonic?
+## WUS/WOX homologs 
+```{r}
+Tip_table_wox <- read_delim("../Results/R_output/Tip_table_wox.txt", delim = "\t")
+head(Tip_table_wox)
+```
+```{r}
+wox_exp <- Tip_table_wox %>% 
+  inner_join(leaf_expressed_genes, by = c("label" = "v1_ID")) %>% 
+  mutate(clade = case_when(
+    str_detect(label, "\\.15") ~ "WOX4-\nlike", 
+    str_detect(label, "\\.10") ~ "WOX10/13-\nlike1",
+    str_detect(label, "\\.08") ~ "WOX11/12-\nlike",
+    str_detect(label, "\\.06.G01") ~ "WOX10/13-\nlike2",
+    str_detect(label, "\\.05") ~ "WOX10/13-\nlike3",
+    str_detect(label, "\\.01") ~ "WOX6-\nlike"
+  )) %>% 
+  filter(is.na(clade) == F) 
+
+wox_exp
+wox_at_cluster <- DotPlot(KDA_leaf, features = wox_exp$gene)$data
+```
+
+```{r}
+wox_heat <- wox_at_cluster %>% 
+  mutate(internal.tag = row.names(.)) %>% 
+  arrange(internal.tag) %>% 
+  mutate(gene = case_when(
+    is.na(features.plot) ~ str_remove_all(internal.tag, "rna_"),
+    T ~ features.plot %>% as.character()
+  )) %>% 
+  left_join(wox_exp, by = "gene") %>%
+  ggplot(aes(y = label_3, x = id)) +
+  facet_grid(clade ~., scales = "free", space = "free") +
+  geom_point(aes(size = pct.exp, fill = avg.exp.scaled), shape = 21, color = "white") +
+  #scale_fill_viridis(option = "A", begin = 0, end = 0.9) +
+  scale_fill_gradientn(colors = c("grey90", brewer.pal(n = 9, "YlGnBu"))) +
+  guides(size = guide_legend(override.aes = list(fill = "grey40"), order = 1)) +
+  labs(x = "Cluster",
+       y = NULL, 
+       fill = "Avg Exp",
+       size = "% Exp",
+       title = "WOX-like genes") +
+  theme_classic() +
+  theme(text = element_text(color = "black"),
+        title = element_text(size = 10),
+        axis.text = element_text(color = "black"),
+        axis.text.y.left = element_text(hjust = 0.5, face = "italic"),
+        legend.key.width = unit(0.7, "lines"),
+        legend.key.height = unit(0.7, "lines"),
+        legend.position = "top",
+        legend.box = "vertical",
+        strip.background = element_rect(color = NA))
+
+# wox_heat
+wrap_plots(wox_heat, KDA_leaf_color_strip, 
+           nrow = 2, heights = c(1, 0.03))
+
+ggsave("../Results/R_output/wox_exp.svg", height = 8, width = 6)
+ggsave("../Results/R_output/wox_exp.png", height = 8, width = 6)
+```
+12 ~ wox+ 
+
+## STM homologs
+```{r}
+Tip_table_stm <- read_delim("../Results/R_output/Tip_table_stm.txt", delim = "\t")
+head(Tip_table_stm)
+```
+```{r}
+stm_exp <- Tip_table_stm %>% 
+  inner_join(leaf_expressed_genes, by = c("label" = "v1_ID"))
+ 
+stm_at_cluster <- DotPlot(KDA_leaf, features = stm_exp$gene)$data
+```
+
+```{r}
+stm_at_cluster %>% 
+  mutate(internal.tag = row.names(.)) %>% 
+  arrange(internal.tag) %>% 
+  mutate(gene = case_when(
+    is.na(features.plot) ~ str_remove_all(internal.tag, "rna_"),
+    T ~ features.plot %>% as.character()
+  )) %>% 
+  left_join(stm_exp, by = "gene") %>%
+  ggplot(aes(y = label_3, x = id)) +
+  geom_point(aes(size = pct.exp, fill = avg.exp.scaled), shape = 21, color = "white") +
+  #scale_fill_viridis(option = "A", begin = 0, end = 0.9) +
+  scale_fill_gradientn(colors = c("grey90", brewer.pal(n = 9, "YlGnBu")),
+                       breaks = c(0, 2)) +
+  guides(size = guide_legend(override.aes = list(fill = "grey40"), order = 1)) +
+  labs(x = "Cluster",
+       y = NULL, 
+       fill = "Avg Exp",
+       size = "% Exp") +
+  theme_classic() +
+  theme(text = element_text(color = "black"),
+        title = element_text(size = 10),
+        axis.text = element_text(color = "black"),
+        axis.text.y.left = element_text(hjust = 0.5, face = "italic"),
+        legend.key.width = unit(0.7, "lines"),
+        legend.key.height = unit(0.7, "lines"),
+        legend.position = "top",
+        legend.box = "vertical")
+```
+ 3, 10, 12
+
+## BBM/PLT homologs 
+```{r}
+Tip_table_bbm <- read_delim("../Results/R_output/Tip_table_bbm.txt", delim = "\t")
+head(Tip_table_bbm)
+```
+```{r}
+bbm_exp <- Tip_table_bbm %>% 
+  inner_join(leaf_expressed_genes, by = c("label" = "v1_ID")) %>% 
+  mutate(clade = case_when(
+    str_detect(label, "\\.13") ~ "Group 2", 
+    str_detect(label, "\\.12") ~ "Group 1",
+    str_detect(label, "\\.11") ~ "Group 3",
+    str_detect(label, "\\.01") ~ "Group 4"
+  )) %>% 
+  filter(is.na(clade) == F) 
+ 
+bbm_at_cluster <- DotPlot(KDA_leaf, features = bbm_exp$gene)$data
+```
+
+```{r}
+plt_heat <- bbm_at_cluster %>% 
+  mutate(internal.tag = row.names(.)) %>% 
+  arrange(internal.tag) %>% 
+  mutate(gene = case_when(
+    is.na(features.plot) ~ str_remove_all(internal.tag, "rna_"),
+    T ~ features.plot %>% as.character()
+  )) %>% 
+  left_join(bbm_exp, by = "gene") %>%
+  ggplot(aes(y = label_3, x = id)) +
+  facet_grid(clade ~., scales = "free", space = "free") +
+  geom_point(aes(size = pct.exp, fill = avg.exp.scaled), shape = 21, color = "white") +
+  #scale_fill_viridis(option = "A", begin = 0, end = 0.9) +
+  scale_fill_gradientn(colors = c("grey90", brewer.pal(n = 9, "YlGnBu")),
+                       breaks = c(0, 2)) +
+  guides(size = guide_legend(override.aes = list(fill = "grey40"), order = 1)) +
+  labs(x = "Cluster",
+       y = NULL, 
+       fill = "Avg Exp",
+       size = "% Exp",
+       title = "PLT-like genes") +
+  theme_classic() +
+  theme(text = element_text(color = "black"),
+        title = element_text(size = 10),
+        axis.text = element_text(color = "black"),
+        axis.text.y.left = element_text(hjust = 0.5, face = "italic"),
+        legend.key.width = unit(0.7, "lines"),
+        legend.key.height = unit(0.7, "lines"),
+        legend.position = "top",
+        legend.box = "vertical",
+        strip.background = element_rect(color = NA))
+
+# plt_heat
+wrap_plots(plt_heat, KDA_leaf_color_strip, 
+           nrow = 2, heights = c(1, 0.03))
+
+ggsave("../Results/R_output/plt_exp.svg", height = 8, width = 6)
+ggsave("../Results/R_output/plt_exp.png", height = 8, width = 6)
+```
+4 ~ PLT +  
+
+# Subcluster putative embryonic clusters 
+```{r}
+KDA_sub <- KDA_leaf %>% 
+  subset(seurat_clusters %in% c(0, 15, 1, 2, 5, 6, 7, 13, 9, 11, 16) == F)
+
+KDA_sub <- FindVariableFeatures(KDA_sub, nfeatures = 3000)
+KDA_sub <- ScaleData(KDA_sub)
+KDA_sub <- RunPCA(KDA_sub, features = VariableFeatures(object = KDA_sub))
+
+KDA_sub <- FindNeighbors(KDA_sub, dims = 1:50)
+KDA_sub <- FindClusters(KDA_sub, resolution = 1)
+KDA_sub <- RunUMAP(KDA_sub, dims = 1:30,  min.dist = 0.001, repulsion.strength = 1, n.neighbors = 15, spread = 5)
+
+KDA_sub
+```
+
+## UMAP
+```{r}
+DimPlot(KDA_sub, reduction = "pca")
+```
+
+```{r}
+sub_umap <- DimPlot(KDA_sub, reduction = "umap", 
+                    label = T, repel = T) +
+  theme_void() +
+  theme(
+    text = element_text(size = 10, color = "black"),
+    legend.position = "none",
+    plot.title = element_blank()
+  )
+  
+sub_umap
+
+ggsave("../Results/R_output/UMAP_kda_sub.svg", height = 3, width = 3, bg = "white")
+ggsave("../Results/R_output/UMAP_kda_sub.png", height = 3, width = 3, bg = "white")
+```
+```{r}
+DimPlot(KDA_sub, reduction = "umap", 
+                    label = T, repel = T, split.by = "run") +
+  theme_void() +
+  theme(
+    text = element_text(size = 14, color = "black"),
+    legend.position = "none",
+    plot.title = element_blank()
+  ) +
+  ggtitle("Grouped by replicates\n")
+
+ggsave("../Results/R_output/UMAP_kda_sub_by_rep.svg", height = 3, width = 8, bg = "white")
+ggsave("../Results/R_output/UMAP_kda_sub_by_rep.png", height = 3, width = 8, bg = "white")
+```
+
+
+# de novo marker for sub 
+```{r}
+all_makers_sub <- FindAllMarkers(KDA_sub, only.pos = T, verbose = F)
+```
+
+```{r}
+all_makers_sub_nice <- all_makers_sub %>% 
+  filter(p_val_adj < 0.05) %>% 
+  left_join(repr_locus_nice, by = c("gene" = "ID2")) %>% 
+  left_join(func_anno, by = c("v1_ID"))
+
+head(all_makers_sub_nice)
+
+write_excel_csv(all_makers_sub_nice, "../Results/R_output/all_markers_sub_nice.csv")
+```
+
+# Output expression matrix
+```{r}
+sub_matrix <- AverageExpression(KDA_sub, assays = "RNA")$RNA
+sub_matrix_nice <- sub_matrix %>% 
+  as.data.frame() %>% 
+  mutate(ID2 = row.names(.)) %>% 
+  left_join(repr_locus_nice, by = "ID2") %>% 
+  left_join(func_anno, by = c("v1_ID")) 
+
+head(sub_matrix_nice)
+
+write_excel_csv(sub_matrix_nice, "../Results/R_output/KDA_sub_sc_matrix.csv")
+```
+ 
+# Cell type of subclusters 
+
+```{r}
+sub_markers <- read_excel("../Data/sub_markers_2025_04_16.xlsx")
+
+sub_markers2 <- sub_markers %>% 
+  left_join(leaf_expressed_genes %>% 
+              select(-X2), by = "v1_locus") %>% 
+  filter(is.na(Notes))
+
+sub_markers2
+```
+
+```{r}
+levels(KDA_sub) <- c(
+ 0, 2, 7, 10, 11, 21, # ~ Photosynthesis
+ 12, 17, # ~ Epidermis
+ 6, 13, # ~ Proliferative
+ 3, 15, # ~ S phase 
+ 4, 8, # ~ Phloem
+ 5, # ~ Embryonic Root 
+ 9, 16, # ~ Embryonic phloem
+ 19, # ~ Embryonic xylem 
+ 20, # ~ Meristem
+ 1, # ~ Unassigned-1
+ 14, # ~ Unassigned-2
+ 18 # ~ Unassigned-3
+)
+
+KDA_sub@meta.data <- KDA_sub@meta.data %>% 
+  mutate(cell_type = case_when(
+    seurat_clusters %in% c(1) ~ "Unassigned-1",
+    seurat_clusters %in% c(0, 2, 7, 10, 11, 21) ~ "Photosynthetic",
+    seurat_clusters %in% c(12, 17) ~ "Epidermis",
+    seurat_clusters %in% c(6, 13) ~ "Proliferative",   
+    seurat_clusters %in% c(3, 15) ~ "S phase",
+    seurat_clusters %in% c(4, 8) ~ "Pholem",
+    seurat_clusters == 5 ~ "Embryonic root",
+    seurat_clusters %in% c(9, 16) ~ "Embryonic phloem",
+    seurat_clusters == 14 ~ "Unassigned-2",
+    seurat_clusters == 18 ~ "Unassigned-3",
+    seurat_clusters == 19 ~ "Embryonic xylem",
+    seurat_clusters == 20 ~ "Meristem"
+  )) %>% 
+  mutate(cell_type = factor(cell_type, levels = c(
+    "Photosynthetic", "Epidermis", "Proliferative",
+    "S phase",  "Pholem", "Embryonic root",
+    "Embryonic phloem", "Embryonic xylem",
+    "Meristem", "Unassigned-1", "Unassigned-2", "Unassigned-3" 
+  )))
+
+KDA_sub@meta.data %>% 
+  group_by(seurat_clusters, cell_type) %>% 
+  count()
+```
+
+```{r}
+sub_marker_dot_data <- DotPlot(KDA_sub, features = sub_markers2$gene)$data 
+head(sub_marker_dot_data)
+```
+ 
+```{r}
+sub_marker_heat <- sub_marker_dot_data %>% 
+  left_join(sub_markers2, by = c("features.plot" = "gene")) %>% 
+  mutate(v1_locus = reorder(v1_locus, - Order)) %>% 
+  ggplot(aes(y = v1_locus, x = id)) +
+  geom_point(aes(size = pct.exp, fill = avg.exp.scaled), shape = 21, color = "white") +
+  # scale_fill_viridis(option = "A", begin = 0, end = 0.9) +
+  scale_fill_gradientn(colors = c("grey90", brewer.pal(n = 9, "YlGnBu"))) +
+  guides(size = guide_legend(override.aes = list(fill = "grey40"), order = 1)) +
+  labs(x = "Cluster",
+       y = NULL, 
+       fill = "Avg Exp",
+       size = "% Exp",
+       title = "Sub-cluster marker genes") +
+  theme_classic() +
+  theme(text = element_text(color = "black", size = 8),
+        axis.text = element_text(color = "black"),
+        axis.text.y.left = element_text(hjust = 0.5),
+        legend.key.width = unit(0.7, "lines"),
+        legend.key.height = unit(0.7, "lines"),
+        strip.text = element_blank(),
+        legend.position = "top",
+        legend.box = "horizontal")
+
+sub_marker_heat
+```
+```{r}
+KDA_sub_color_strip <- KDA_sub@meta.data %>% 
+  group_by(seurat_clusters, cell_type) %>% 
+  count() %>% 
+  ungroup() %>% 
+  mutate(seurat_clusters = factor(seurat_clusters, levels = c(
+     0, 2, 7, 10, 11, 21, # ~ Photosynthesis
+     12, 17, # ~ Epidermis
+     6, 13, # ~ Proliferative
+     3, 15, # ~ S phase 
+     4, 8, # ~ Phloem
+     5, # ~ Embryonic Root 
+     9, 16, # ~ Embryonic phloem
+     19, # ~ Embryonic xylem 
+     20, # ~ Meristem
+     1, # ~ Unassigned-1
+     14, # ~ Unassigned-2
+     18 # ~ Unassigned-3
+))) %>% 
+  ggplot(aes(y = "", x = seurat_clusters)) + 
+  geom_tile(aes(fill = cell_type)) + 
+  labs(x = NULL,
+       y = NULL,
+       fill = "cell type") +
+  scale_fill_manual(values = c( brewer.pal(8, "Accent")[c(1, 2)],
+                                brewer.pal(8, "Set2")[c(3, 2, 6, 7, 1)],
+                                brewer.pal(12, "Set3")[c(8)],
+                                brewer.pal(8, "Accent")[c(6)],
+                                "grey80", "grey70", "grey60")) +
+  guides(fill = guide_legend(nrow = 3), order = 1) +
+  theme_classic() +
+  theme(#text = element_text(color = "black"),
+        axis.text = element_blank(),
+        strip.text = element_blank(),
+        axis.line = element_blank(),
+        axis.ticks = element_blank(),
+        legend.position = "bottom",
+        legend.key.height = unit(0.7, "lines"),
+        legend.key.width = unit(0.7, "lines"))
+
+# KDA_sub_color_strip
+```
+
+```{r}
+sub_marker_symbol <- sub_marker_dot_data %>% 
+  left_join(sub_markers2, by = c("features.plot" = "gene")) %>% 
+  mutate(v1_locus = reorder(v1_locus, - Order)) %>% 
+  filter(id == 0) %>% 
+  ggplot(aes(x = "", y = v1_locus)) +
+  geom_text(aes(label = symbol),fontface = "italic", size = 2.5) +
+  labs(x = NULL,
+       y = NULL) +
+  theme_classic() +
+  theme(#text = element_text(color = "black"),
+        axis.text = element_blank(),
+        axis.ticks.x = element_blank(),
+        strip.text = element_blank(),
+        axis.line = element_blank())
+
+wrap_plots(sub_marker_heat, sub_marker_symbol, KDA_sub_color_strip, 
+           design = c("AB
+                       C#"),
+           heights = c(1, 0.02),
+           widths = c(1, 0.1))
+
+ggsave("../Results/R_output/sub-marker_genes_dotplot.svg", height = 4.3, width = 7)
+ggsave("../Results/R_output/sub-marker_genes_dotplot.png", height = 4.3, width = 7)
+```
+
+## UMAP2 
+```{r}
+sub_UMAP2 <- DimPlot(KDA_sub, reduction = "umap", 
+                 label = F, label.size = 5, repel = T, group.by = "cell_type") + 
+  scale_color_manual(values = c( brewer.pal(8, "Accent")[c(1, 2)],
+                                brewer.pal(8, "Set2")[c(3, 2, 6, 7, 1)],
+                                brewer.pal(12, "Set3")[c(8)],
+                                brewer.pal(8, "Accent")[c(6)],
+                                "grey80", "grey70", "grey60")) +
+  theme_void() +
+  theme(
+    text = element_text(size = 10, color = "black"),
+    legend.position = "right",
+    plot.title = element_blank()
+  )
+
+sub_UMAP2
+
+ggsave("../Results/R_output/UMAP_kda_sub2.svg", height = 3, width = 4, bg = "white")
+ggsave("../Results/R_output/UMAP_kda_sub2.png", height = 3, width = 4, bg = "white")
+```
+```{r}
+saveRDS(KDA_sub, "../Results/R_output/KDA_sub.RDS")
+KDA_sub <- readRDS("../Results/R_output/KDA_sub.RDS")
+```
+
+
+# DotPlot candidate genes 
+```{r}
+sub_markers_candidates <- read_excel("../Data/sub_markers_2025_04_08.xlsx")
+sub_markers_candidates <- sub_markers_candidates %>% 
+  filter(str_detect(Notes, "Candidate")) %>% 
+  left_join(leaf_expressed_genes, by = "v1_locus")
+
+sub_markers_candidates
+```
+
+```{r}
+candidaet_marker_dot_data <- DotPlot(KDA_sub, features = sub_markers_candidates$gene)$data 
+
+candidate_marker_heat <- candidaet_marker_dot_data %>% 
+  left_join(sub_markers_candidates, by = c("features.plot" = "gene")) %>% 
+  mutate(v1_locus = reorder(v1_locus, - Order)) %>% 
+  ggplot(aes(y = v1_locus, x = id)) +
+  geom_point(aes(size = pct.exp, fill = avg.exp.scaled), shape = 21, color = "white") +
+  # scale_fill_viridis(option = "A", begin = 0, end = 0.9) +
+  scale_fill_gradientn(colors = c("grey90", brewer.pal(n = 9, "YlGnBu"))) +
+  guides(size = guide_legend(override.aes = list(fill = "grey40"), order = 1)) +
+  labs(x = "Cluster",
+       y = NULL, 
+       fill = "Avg Exp",
+       size = "% Exp") +
+  theme_classic() +
+  theme(text = element_text(color = "black"),
+        axis.text = element_text(color = "black"),
+        axis.text.y.left = element_text(hjust = 0.5),
+        legend.key.width = unit(0.7, "lines"),
+        legend.key.height = unit(0.7, "lines"),
+        strip.text = element_blank(),
+        legend.position = "top",
+        legend.box = "horizontal")
+```
+
+```{r}
+cand_symbol <- candidaet_marker_dot_data %>% 
+  left_join(sub_markers_candidates, by = c("features.plot" = "gene")) %>% 
+  mutate(v1_locus = reorder(v1_locus, - Order)) %>% 
+  filter(id == 0) %>% 
+  ggplot(aes(x = "", y = v1_locus)) +
+  geom_text(aes(label = symbol), fontface = "italic") +
+  labs(x = NULL,
+       y = NULL) +
+  theme_classic() +
+  theme(#text = element_text(color = "black"),
+        axis.text = element_blank(),
+        axis.ticks.x = element_blank(),
+        strip.text = element_blank(),
+        axis.line = element_blank(),
+        legend.key.height = unit(0.7, "lines"),
+        legend.key.width = unit(0.7, "lines"))
+
+wrap_plots(candidate_marker_heat, cand_symbol, KDA_sub_color_strip, 
+           design = c("AB
+                       C#"),
+           heights = c(1, 0.03),
+           widths = c(1, 0.2))
+
+ggsave("../Results/R_output/cand_dotplot.svg", height = 6, width = 8)
+ggsave("../Results/R_output/cand_dotplot.png", height = 6, width = 8)
+```
+# Curate Dev gene dot plots 
+## WUS/WOX
+```{r}
+wox_exp_sub <- Tip_table_wox %>% 
+  inner_join(leaf_expressed_genes, by = c("label" = "v1_ID")) %>% 
+  mutate(clade = case_when(
+   #  str_detect(label, "\\.15") ~ "WOX4-\nlike", 
+   # str_detect(label, "\\.10") ~ "WOX10/13-\nlike1",
+    str_detect(label, "\\.08") ~ "WOX11/12-\nlike",
+  #  str_detect(label, "\\.06.G01") ~ "WOX10/13-\nlike2",
+    # str_detect(label, "\\.05") ~ "WOX10/13-\nlike3",
+    # str_detect(label, "\\.01") ~ "WOX6-\nlike",
+    str_detect(label, "\\.06.G00") ~ "WUS"
+  )) %>% 
+  filter(is.na(clade) == F)
+
+wox_exp_sub
+```
+```{r}
+wox_at_subcluster <- DotPlot(KDA_sub, features = wox_exp_sub$gene)$data
+
+wox_heat_sub <- wox_at_subcluster %>% 
+  mutate(internal.tag = row.names(.)) %>% 
+  arrange(internal.tag) %>% 
+  mutate(gene = case_when(
+    is.na(features.plot) ~ str_remove_all(internal.tag, "rna_"),
+    T ~ features.plot %>% as.character()
+  )) %>% 
+  left_join(wox_exp_sub, by = "gene") %>%
+  ggplot(aes(y = label_3, x = id)) +
+  facet_grid(clade ~., scales = "free", space = "free") +
+  geom_point(aes(size = pct.exp, fill = avg.exp.scaled), shape = 21, color = "white") +
+  #scale_fill_viridis(option = "A", begin = 0, end = 0.9) +
+  scale_fill_gradientn(colors = c("grey90", brewer.pal(n = 9, "YlGnBu")),
+                       breaks = c(0, 2)) +
+  guides(size = guide_legend(override.aes = list(fill = "grey40"), order = 1)) +
+  labs(x = "Cluster",
+       y = NULL, 
+       fill = "Avg Exp",
+       size = "% Exp",
+       title = "WOX-like genes") +
+  theme_classic() +
+  theme(text = element_text(color = "black"),
+        title = element_text(size = 10),
+        axis.text = element_text(color = "black"),
+        axis.text.y.left = element_text(hjust = 0.5, face = "italic"),
+        legend.key.width = unit(0.7, "lines"),
+        legend.key.height = unit(0.7, "lines"),
+        legend.position = "top",
+        legend.box = "vertical",
+        strip.background = element_rect(color = NA),
+        panel.spacing.y = unit(0.5, "lines"))
+
+wrap_plots(wox_heat_sub, KDA_sub_color_strip + labs(fill = NULL), 
+           nrow = 2, heights = c(1, 0.03))
+
+ggsave("../Results/R_output/wox_exp_sub.svg", height = 5, width = 6)
+ggsave("../Results/R_output/wox_exp_sub.png", height = 5, width = 6)
+```
+## STM
+```{r}
+stm_at_subcluster <- DotPlot(KDA_sub, features = stm_exp$gene)$data
+stm_heat_sub <- stm_at_subcluster %>% 
+  mutate(internal.tag = row.names(.)) %>% 
+  arrange(internal.tag) %>% 
+  mutate(gene = case_when(
+    is.na(features.plot) ~ str_remove_all(internal.tag, "rna_"),
+    T ~ features.plot %>% as.character()
+  )) %>% 
+  left_join(stm_exp, by = "gene") %>%
+  filter(str_detect(label, "04c") == F) %>% 
+  ggplot(aes(y = label_3, x = id)) +
+  geom_point(aes(size = pct.exp, fill = avg.exp.scaled), shape = 21, color = "white") +
+  #scale_fill_viridis(option = "A", begin = 0, end = 0.9) +
+  scale_fill_gradientn(colors = c("grey90", brewer.pal(n = 9, "YlGnBu")),
+                       breaks = c(0, 2)) +
+  guides(size = guide_legend(override.aes = list(fill = "grey40"), order = 1)) +
+  labs(x = "Cluster",
+       y = NULL, 
+       fill = "Avg Exp",
+       size = "% Exp",
+       title = "STM homologs") +
+  theme_classic() +
+  theme(text = element_text(color = "black"),
+        title = element_text(size = 10),
+        axis.text = element_text(color = "black"),
+        axis.text.y.left = element_text(hjust = 0.5, face = "italic"),
+        legend.key.width = unit(0.7, "lines"),
+        legend.key.height = unit(0.7, "lines"),
+        legend.position = "top",
+        legend.box = "vertical")
+
+wrap_plots(stm_heat_sub, KDA_sub_color_strip + labs(fill = NULL), 
+           nrow = 2, heights = c(1, 0.03))
+
+ggsave("../Results/R_output/stm_exp_sub.svg", height = 5, width = 6.2)
+ggsave("../Results/R_output/stm_exp_sub.png", height = 5, width = 6.2)
+```
+## BBM/PLT
+```{r}
+bbm_at_subcluster <- DotPlot(KDA_sub, features = bbm_exp$gene)$data
+
+plt_heat_sub <- bbm_at_subcluster %>% 
+  mutate(internal.tag = row.names(.)) %>% 
+  arrange(internal.tag) %>% 
+  mutate(gene = case_when(
+    is.na(features.plot) ~ str_remove_all(internal.tag, "rna_"),
+    T ~ features.plot %>% as.character()
+  )) %>% 
+  left_join(bbm_exp, by = "gene") %>%
+  filter(str_detect(label, "13b|13c|11a|01b") == F) %>% 
+  ggplot(aes(y = label_3, x = id)) +
+  facet_grid(clade ~., scales = "free", space = "free") +
+  geom_point(aes(size = pct.exp, fill = avg.exp.scaled), shape = 21, color = "white") +
+  #scale_fill_viridis(option = "A", begin = 0, end = 0.9) +
+  scale_fill_gradientn(colors = c("grey90", brewer.pal(n = 9, "YlGnBu")),
+                       breaks = c(0, 2)) +
+  guides(size = guide_legend(override.aes = list(fill = "grey40"), order = 1)) +
+  labs(x = "Cluster",
+       y = NULL, 
+       fill = "Avg Exp",
+       size = "% Exp",
+       title = "PLT-like genes") +
+  theme_classic() +
+  theme(text = element_text(color = "black"),
+        title = element_text(size = 10),
+        axis.text = element_text(color = "black"),
+        axis.text.y.left = element_text(hjust = 0.5, face = "italic"),
+        legend.key.width = unit(0.7, "lines"),
+        legend.key.height = unit(0.7, "lines"),
+        legend.position = "top",
+        legend.box = "vertical",
+        strip.background = element_rect(color = NA),
+        panel.spacing.y = unit(0.5, "lines"))
+
+wrap_plots(plt_heat_sub, KDA_sub_color_strip + labs(fill = NULL), 
+           nrow = 2, heights = c(1, 0.03))
+
+ggsave("../Results/R_output/plt_exp_sub.svg", height = 6, width = 6)
+ggsave("../Results/R_output/plt_exp_sub.png", height = 6, width = 6)
+```
+
+# Meristem at single cell resolution
+```{r}
+meristem <- KDA_sub  %>% 
+  subset(seurat_clusters %in% c(20))
+
+meristem
+```
+
+```{r}
+meristem_exp <- GetAssayData(meristem, slot = "data", assay = "RNA") %>% 
+  as.data.frame() %>% 
+  mutate(gene = row.names(.)) %>% 
+  left_join(leaf_expressed_genes, by = "gene")
+
+goi <- c("Kalda.06cG008640", "Kalda.06bG008460",
+         "Kalda.08aG009940", "Kalda.08bG009700", "Kalda.08cG010270", 
+         "Kalda.04aG019060", "Kalda.04bG018880", "Kalda.04dG019130",
+         "Kalda.16aG002220", "Kalda.16bG002270", "Kalda.16dG002140",
+         "Kalda.11dG011100", "Kalda.11bG011310"
+         )
+
+meristem_exp_goi <- meristem_exp %>% 
+  filter(v1_locus %in% goi) %>% 
+  pivot_longer(names_to = "cell", values_to = "exp", cols = 1:25) %>% 
+  mutate(clade = case_when(
+    str_detect(v1_locus, "06.G00") ~ "WUS",
+    str_detect(v1_locus, "08.G0") ~ "WOX11/12-\nlike",
+    str_detect(v1_locus, "04.G0|16.G0") ~ "STM",
+    T ~ "PLT"
+  )) %>% 
+  mutate(clade = factor(clade, levels = c(
+    "STM", "WUS", "WOX11/12-\nlike", "PLT"
+  )))
+
+meristem_exp_goi
+```
+## Reorder cells 
+```{r}
+cell_highest_gene <- meristem_exp_goi %>% 
+  group_by(cell) %>% 
+  slice_max(order_by = exp, n = 1, with_ties = F) %>% 
+  select(cell, v1_locus, clade) %>% 
+  rename(highest_gene = v1_locus) %>% 
+  mutate(order_x = as.numeric(clade))
+
+head(cell_highest_gene)
+```
+
+## Make heat map 
+```{r}
+meristem_exp_goi %>% 
+  inner_join(cell_highest_gene %>% 
+               select(cell, order_x), by = "cell") %>% 
+  mutate(cell = reorder(cell, order_x)) %>% 
+  ggplot(aes(x = cell, y = v1_locus)) +
+  facet_grid(clade ~ ., scales = "free", space = "free", switch = "y") +
+  geom_tile(aes(fill = exp), color = "grey90") +
+  scale_fill_gradientn(colors = c("white", brewer.pal(n = 9, "YlGnBu"))) +
+  labs(x = "cell",
+       y = "gene",
+       fill = "Exp.") +
+  theme_classic() +
+  theme(
+    text = element_text(size = 10, color = "black"),
+    axis.text = element_text(color = "black"),
+    axis.text.x = element_blank(),
+    strip.background = element_rect(color = NA),
+    panel.spacing = unit(0.75, "lines"),
+    legend.key.width = unit(0.7, "lines"),
+    legend.key.height = unit(0.7, "lines"),
+    panel.border = element_rect(color = "grey90", fill = NA)
+    )
+
+ggsave("../Results/R_output/dev_reg_single_cell.svg", height = 3.5, width = 6)
+ggsave("../Results/R_output/dev_reg_single_cell.png", height = 3.5, width = 6)
+```
+
+# Candidate gene expression in meristem
+```{r}
+meristem_exp_can <- meristem_exp %>% 
+  filter(v1_locus %in% sub_markers_candidates$v1_locus |
+           v1_locus %in% goi) %>% 
+pivot_longer(names_to = "cell", values_to = "exp", cols = 1:25) %>% 
+  mutate(clade = case_when(
+    str_detect(v1_locus, "Kalda.06cG008640|Kalda.06bG008460") ~ "WUS",
+    str_detect(v1_locus, "Kalda.08cG010270|Kalda.08bG009700|Kalda.08aG009940")
+      ~ "WOX11/12-\nlike",
+    str_detect(v1_locus, "Kalda.16aG002220|Kalda.16bG002270|Kalda.16dG002140") ~ "STM",
+    str_detect(v1_locus, "04aG019060|04bG018880|04dG019130") ~ "STM",
+    str_detect(v1_locus, "Kalda.11dG011100|Kalda.11bG011310") ~ "PLT",
+    T ~ "other"
+  )) %>% 
+  mutate(clade = factor(clade, levels = c(
+    "STM", "WUS", "WOX11/12-\nlike", "PLT", "other"
+  )))
+
+meristem_exp_can
+```
+```{r}
+cell_highest_gene2 <- meristem_exp_can %>% 
+  group_by(cell) %>% 
+  slice_max(order_by = exp, n = 1, with_ties = F) %>% 
+  select(cell, v1_locus, clade) %>% 
+  rename(highest_gene = v1_locus) %>% 
+  mutate(order_x = as.numeric(clade))
+
+head(cell_highest_gene2)
+```
+
+ 
+```{r}
+meristem_exp_can %>% 
+  inner_join(cell_highest_gene2 %>% 
+               select(cell, order_x), by = "cell") %>% 
+  mutate(cell = reorder(cell, order_x)) %>% 
+  ggplot(aes(x = cell, y = v1_locus)) +
+  facet_grid(clade ~ ., scales = "free", space = "free", switch = "y") +
+  geom_tile(aes(fill = exp), color = "grey90") +
+  scale_fill_gradientn(colors = c("white", brewer.pal(n = 9, "YlGnBu"))) +
+  labs(x = "cell",
+       y = "gene",
+       fill = "Exp.") +
+  theme_classic() +
+  theme(
+    text = element_text(size = 10, color = "black"),
+    axis.text = element_text(color = "black"),
+    axis.text.x = element_blank(),
+    strip.background = element_rect(color = NA),
+    panel.spacing = unit(0.75, "lines"),
+    legend.key.width = unit(0.7, "lines"),
+    legend.key.height = unit(0.7, "lines"),
+    panel.border = element_rect(color = "grey90", fill = NA)
+    )
+
+ggsave("../Results/R_output/dev_reg_can_single_cell.svg", height = 6, width = 6)
+ggsave("../Results/R_output/dev_reg_can_single_cell.png", height = 6, width = 6)
+```
+ 
+ 
+ 
+
+ 
+ 
+
