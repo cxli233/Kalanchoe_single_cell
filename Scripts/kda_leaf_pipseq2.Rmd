@@ -287,7 +287,7 @@ head(repr_locus_nice)
 ```
 ## Functional annotation 
 ```{r}
-func_anno <- read_delim("../Data/kda_v1_anno/kda_v1.functional_annotation.txt",
+func_anno <- read_delim("../FigShare/kda_v1_anno/kda_v1.functional_annotation.txt",
                         delim = "\t", col_names = F)
 
 func_anno <- func_anno %>% 
@@ -347,16 +347,16 @@ write_excel_csv(leaf_matrix_nice, "../Results/R_output/KDA_leaf_sc_matrix.csv")
 * 16 ~ Metallothionein
 
 - Proliferative/embryonic 
-* 4 ~ PLT+
+* 4 ~ Vas-1
 * 5 ~ Unassigned-1
 * 8 ~ S phase  
 * 10 ~ Mitosis-1
 * 14 ~ Mitosis-2
-* 12 ~ WOX + 
+* 12 ~ Vas-2
 * 17 ~ Unassigned-2
 
 ```{r}
-leaf_markers <- read_excel("../Data/leaf_markers_2025_04_03.xlsx")
+leaf_markers <- read_excel("../Table_graphics_text_results/leaf_markers_2025_04_03.xlsx")
 
 leaf_markers2 <- leaf_markers %>% 
   left_join(leaf_expressed_genes %>% 
@@ -392,17 +392,17 @@ KDA_leaf@meta.data <- KDA_leaf@meta.data %>%
     seurat_clusters == 11 ~ "Pigmented",
     seurat_clusters == 16 ~ "Metallothionein",
     seurat_clusters == 5 ~ "Unassigned-1",
-    seurat_clusters == 4 ~ "PLT+",
+    seurat_clusters == 4 ~ "Vasculature-1",
     seurat_clusters == 8 ~ "S phase",
     seurat_clusters %in% c(10, 14) ~ "Mitosis",
-    seurat_clusters == 12 ~ "WOX+",
+    seurat_clusters == 12 ~ "Vasculature-2",
     seurat_clusters == 17 ~ "Unassigned-2"
   )) %>% 
   mutate(cell_type = factor(cell_type, levels = c(
     "Mesophyll", "Epidermis", "Gravitropism",
     "Pigmented", "Metallothionein", "Unassigned-1", 
-    "PLT+", "S phase", "Mitosis", 
-    "WOX+", "Unassigned-2"
+    "Vasculature-1", "S phase", "Mitosis", 
+    "Vasculature-2", "Unassigned-2"
   )))
 
 KDA_leaf@meta.data %>% 
@@ -510,8 +510,8 @@ wrap_plots(leaf_marker_heat, marker_symbol, KDA_leaf_color_strip,
            heights = c(1, 0.03),
            widths = c(1, 0.2))
 
-ggsave("../Results/R_output/marker_genes_dotplot.svg", height = 7, width = 8)
-ggsave("../Results/R_output/marker_genes_dotplot.png", height = 7, width = 8)
+ggsave("../Table_graphics_text_results//marker_genes_dotplot.svg", height = 7, width = 8)
+ggsave("../Table_graphics_text_results/marker_genes_dotplot.png", height = 7, width = 8)
 ```
 ## UMAP2
 ```{r}
@@ -792,7 +792,7 @@ write_excel_csv(sub_matrix_nice, "../Results/R_output/KDA_sub_sc_matrix.csv")
 # Cell type of subclusters 
 
 ```{r}
-sub_markers <- read_excel("../Data/sub_markers_2025_04_16.xlsx")
+sub_markers <- read_excel("../Table_graphics_text_results/sub_markers_2025_04_16.xlsx")
 
 sub_markers2 <- sub_markers %>% 
   left_join(leaf_expressed_genes %>% 
@@ -837,6 +837,18 @@ KDA_sub@meta.data <- KDA_sub@meta.data %>%
     "Photosynthetic", "Epidermis", "Proliferative",
     "S phase",  "Pholem", "Embryonic root",
     "Embryonic phloem", "Embryonic xylem",
+    "Meristem", "Unassigned-1", "Unassigned-2", "Unassigned-3" 
+  ))) |> 
+    mutate(cell_type = case_when(
+    str_detect(cell_type, "Embryonic root") ~ "Vasculature/xylem",
+    str_detect(cell_type, "Embryonic phloem") ~ "Differentiating phloem",
+    str_detect(cell_type, "Embryonic xylem") ~ "Differentiating xylem",
+    T ~ cell_type
+  )) |>
+   mutate(cell_type = factor(cell_type, levels = c(
+    "Photosynthetic", "Epidermis", "Proliferative",
+    "S phase",  "Pholem", "Vasculature/xylem",
+    "Differentiating phloem", "Differentiating xylem",
     "Meristem", "Unassigned-1", "Unassigned-2", "Unassigned-3" 
   )))
 
@@ -941,8 +953,8 @@ wrap_plots(sub_marker_heat, sub_marker_symbol, KDA_sub_color_strip,
            heights = c(1, 0.02),
            widths = c(1, 0.1))
 
-ggsave("../Results/R_output/sub-marker_genes_dotplot.svg", height = 4.3, width = 7)
-ggsave("../Results/R_output/sub-marker_genes_dotplot.png", height = 4.3, width = 7)
+ggsave("../Table_graphics_text_results/sub-markert_genes_dotplot.svg", height = 4.3, width = 7)
+ggsave("../Table_graphics_text_results/sub-markert_genes_dotplot.png", height = 4.3, width = 7)
 ```
 
 ## UMAP2 

@@ -30,6 +30,47 @@ KDA_sub
 ```
 Leaf: 23095 cells
 Sub: 5830 cells 
+```{r}
+KDA_leaf@meta.data <- KDA_leaf@meta.data %>% 
+  mutate(class = case_when(
+    seurat_clusters %in% c(0, 15, 1, 2, 3, 6, 7, 13, 9, 11, 16) ~ "leaf",
+    T ~ "proliferative/embryonic"
+  )) %>% 
+  mutate(cell_type = case_when(
+    seurat_clusters %in% c(1, 2, 3, 6, 7, 13) ~ "Mesophyll",
+    seurat_clusters %in% c(0, 15) ~ "Epidermis",
+    seurat_clusters %in% c(9) ~ "Gravitropism",   
+    seurat_clusters == 11 ~ "Pigmented",
+    seurat_clusters == 16 ~ "Metallothionein",
+    seurat_clusters == 5 ~ "Unassigned-1",
+    seurat_clusters == 4 ~ "Vasculature-1",
+    seurat_clusters == 8 ~ "S phase",
+    seurat_clusters %in% c(10, 14) ~ "Mitosis",
+    seurat_clusters == 12 ~ "Vasculature-2",
+    seurat_clusters == 17 ~ "Unassigned-2"
+  )) %>% 
+  mutate(cell_type = factor(cell_type, levels = c(
+    "Mesophyll", "Epidermis", "Gravitropism",
+    "Pigmented", "Metallothionein", "Unassigned-1", 
+    "Vasculature-1", "S phase", "Mitosis", 
+    "Vasculature-2", "Unassigned-2"
+  )))
+```
+
+```{r}
+KDA_leaf@meta.data |> 
+  group_by(cell_type) |> 
+  count() |> 
+  mutate(percent = n / ncol(KDA_leaf) * 100)
+
+11037	/ 23095
+4832 / 23095
+```
+```{r}
+KDA_sub@meta.data |> 
+  group_by(cell_type) |> 
+  count() 
+```
 
 ## GTF file
 ```{r}
@@ -58,8 +99,8 @@ head(repr_locus_nice)
 ## All cell clusters 
 ```{r}
 DimPlot(KDA_leaf, reduction = "umap", 
-                 label = F, label.size = 5, repel = T, group.by = "cell_type",
-        raster = T, raster.dpi = c(300, 300), size = 5) + 
+                 label = F, label.size = 2, repel = T, group.by = "cell_type",
+        raster = F, raster.dpi = c(600, 600)) + 
   scale_color_manual(values = c(brewer.pal(8, "Accent")[1:3],
                                brewer.pal(9, "Pastel1")[c(1, 4)], 
                                "grey80",
@@ -82,6 +123,23 @@ ggsave("../Results/R_output/UMAP_kda_leaf2.png", height = 1.8, width = 2.6, bg =
 
 ## Color strip for heatmaps 
 ```{r}
+KDA_sub@meta.data <- KDA_sub@meta.data |> 
+    mutate(cell_type = case_when(
+    str_detect(cell_type, "Embryonic root") ~ "Vasculature/xylem",
+    str_detect(cell_type, "Embryonic phloem") ~ "Differentiating phloem",
+    str_detect(cell_type, "Embryonic xylem") ~ "Differentiating xylem",
+    T ~ cell_type
+  )) |>
+   mutate(cell_type = factor(cell_type, levels = c(
+    "Photosynthetic", "Epidermis", "Proliferative",
+    "S phase",  "Pholem", "Vasculature/xylem",
+    "Differentiating phloem", "Differentiating xylem",
+    "Meristem", "Unassigned-1", "Unassigned-2", "Unassigned-3" 
+  )))
+```
+
+
+```{r}
 KDA_sub_color_strip <- KDA_sub@meta.data %>% 
   group_by(seurat_clusters, cell_type) %>% 
   count() %>% 
@@ -92,9 +150,9 @@ KDA_sub_color_strip <- KDA_sub@meta.data %>%
      6, 13, # ~ Proliferative
      3, 15, # ~ S phase 
      4, 8, # ~ Phloem
-     5, # ~ Embryonic Root 
-     9, 16, # ~ Embryonic phloem
-     19, # ~ Embryonic xylem 
+     5, # ~ Vasculature/xylem (Root?) 
+     9, 16, # ~ Differentiating phloem ? 
+     19, # ~ Differentiating xylem 
      20, # ~ Meristem
      1, # ~ Unassigned-1
      14, # ~ Unassigned-2
@@ -121,6 +179,9 @@ KDA_sub_color_strip <- KDA_sub@meta.data %>%
         legend.key.height = unit(0.7, "lines"),
         legend.position = "bottom")
 
+
+ 
+
  KDA_sub_color_strip
 ```
 
@@ -128,7 +189,7 @@ KDA_sub_color_strip <- KDA_sub@meta.data %>%
 ```{r}
 DimPlot(KDA_sub, reduction = "umap", 
                  label = F, label.size = 5, repel = T, group.by = "cell_type", 
-        raster = T, raster.dpi = c(300, 300), size = 5) + 
+        raster = F, raster.dpi = c(300, 300)) + 
   scale_color_manual(values = c( brewer.pal(8, "Accent")[c(1, 2)],
                                 brewer.pal(8, "Set2")[c(3, 2, 6, 7, 1)],
                                 brewer.pal(12, "Set3")[c(8)],
@@ -174,7 +235,7 @@ ggsave("../Results/R_output/UMAP_kda_sub2.1.png", height = 4, width = 5, bg = "w
 ```{r}
 DimPlot(KDA_sub, reduction = "umap", 
                  label = T, label.size = 3.75, repel = T, group.by = "seurat_clusters",
-        raster = T, raster.dpi = c(300, 300), size = 10) + 
+        raster = F, raster.dpi = c(300, 300)) + 
   scale_color_manual(values = c(brewer.pal(9, "Greens")[c(4:9)], # Photo
                                 brewer.pal(9, "Purples")[c(4,6)], # Epi
                                 brewer.pal(9, "Blues")[c(4:5)], # Proli
@@ -409,8 +470,8 @@ wrap_plots(SWW_heat,
            heights = c(1, 0.03)) &
   theme(legend.title.position = "top")
 
-ggsave("../Results/R_output/SWW_dot.svg", height = 5, width = 4)
-ggsave("../Results/R_output/SWW_dot.png", height = 5, width = 4)
+ggsave("../Results/R_output/SWW_dot.svg", height = 5.2, width = 5)
+ggsave("../Results/R_output/SWW_dot.png", height = 5.2, width = 5)
 ```
 
 # All WUS and WOX TFs  
@@ -518,14 +579,14 @@ ggsave("../Results/R_output/HD_outgroup_dot.png", height = 9, width = 6)
 ```
 # PLT1 hits
 ```{r}
-PLT_hits <- read_csv("../Data/AT3G20840.1.csv", col_names = F)
+PLT_hits <- read_delim("../Results/R_output/plt_tip_coordinates.txt", delim = "\t")
 head(PLT_hits)
 ```
 
 ```{r}
 PLT_hits <- PLT_hits %>% 
-  filter(str_detect(X1, "Kalda")) %>% 
-  mutate(v1_locus = str_remove_all(X1, "\\.\\d+$"))
+  #filter(str_detect(X1, "Kalda")) %>% 
+  mutate(v1_locus =  label_3)
 
 head(PLT_hits)
 ```
@@ -533,8 +594,11 @@ head(PLT_hits)
 ```{r}
 PLT_hits_nicer <- repr_locus_nice %>% 
   select(ID2, v1_ID, v1_locus) %>% 
-  inner_join(PLT_hits, by = "v1_locus")  %>% 
-  arrange(X1)
+  right_join(PLT_hits, by = "v1_locus") |> 
+  mutate(ID2 = case_when(
+    is.na(ID2) ~ label_2, 
+    T ~ ID2
+  ))
 
 PLT_hits_nicer
 ```
@@ -544,13 +608,24 @@ PLT_hits_nicer
 plt_dot_data <- DotPlot(KDA_sub, features = PLT_hits_nicer$ID2)$data 
 head(plt_dot_data)
 ```
+
+
 ```{r}
 plt_dot_data %>% 
-  left_join(PLT_hits_nicer, by = c("features.plot" = "ID2")) %>% 
-  ggplot(aes(y = v1_locus, x = id)) +
+  full_join(PLT_hits_nicer, by = c("features.plot" = "ID2")) |> 
+  group_by(features.plot) |> 
+  count()
+```
+
+```{r}
+plt_dot <- plt_dot_data %>% 
+  full_join(PLT_hits_nicer, by = c("features.plot" = "ID2")) %>% 
+  filter(is.na(id) == F) |> 
+  ggplot(aes(y = y, x = id)) +
   geom_point(aes(size = pct.exp, fill = avg.exp.scaled), shape = 21, color = "white") +
   # scale_fill_viridis(option = "A", begin = 0, end = 0.9) +
   scale_fill_gradientn(colors = c("grey90", brewer.pal(n = 9, "YlGnBu")), breaks = c(0, 2)) +
+  scale_y_continuous(breaks = seq(from = 1, to = 57, by = 1)) +
   guides(size = guide_legend(override.aes = list(fill = "grey40"), order = 1)) +
   labs(x = "Cluster",
        y = NULL, 
@@ -559,7 +634,7 @@ plt_dot_data %>%
   theme_classic() +
   theme(text = element_text(color = "black"),
         axis.text = element_text(color = "black"),
-        axis.text.y.left = element_text(hjust = 0.5),
+        axis.text.y.left = element_blank(),
         legend.key.width = unit(0.7, "lines"),
         legend.key.height = unit(0.7, "lines"),
         strip.background = element_blank(),
@@ -568,9 +643,204 @@ plt_dot_data %>%
         legend.box = "horizontal",
         panel.grid.major.y = element_line(color = "grey90"))
 
+plt_dot
+
 ggsave("../Results/R_output/plt_dot.svg", height = 9, width = 6)
 ggsave("../Results/R_output/plt_dot.png", height = 9, width = 6)
 ```
+```{r}
+wrap_plots(
+  plt_tree_nice_plot2 + 
+    scale_y_continuous(breaks = seq(from = 1, to = 57, by = 1), limits = c(1, 57)) +
+    #theme_classic() +
+    theme(#legend.direction = "vertical",
+          legend.position = "top"),
+  plt_dot + 
+     scale_y_continuous(breaks = seq(from = 1, to = 57, by = 1), limits = c(1, 57)), 
+  KDA_sub_color_strip +
+    guides(fill = guide_legend(nrow = 4), order = 1), 
+  design = c("AB
+              #C"), 
+  heights = c(1, 0.01),
+  widths = c(0.7, 1)
+)
+
+ggsave("../Results/R_output/plt_dot_tree.svg", height = 9, width = 8)
+ggsave("../Results/R_output/plt_dot_tree.png", height = 9, width = 8)
+```
+# All WOX hits 
+```{r}
+WOX_hits <- read_delim("../Results/R_output/wox_tip_coordinates.txt", delim = "\t")
+head(WOX_hits)
+```
+
+```{r}
+WOX_hits <- WOX_hits %>% 
+  #filter(str_detect(X1, "Kalda")) %>% 
+  mutate(v1_locus =  label_3)
+
+head(WOX_hits)
+```
+
+```{r}
+WOX_hits_nicer <- repr_locus_nice %>% 
+  select(ID2, v1_ID, v1_locus) %>% 
+  right_join(WOX_hits, by = "v1_locus")  |> 
+  mutate(ID2 = case_when(
+    is.na(ID2) ~ label_2, 
+    T ~ ID2
+  ))
+
+WOX_hits_nicer
+```
+
+## Plot
+```{r}
+wox_dot_data <- DotPlot(KDA_sub, features = WOX_hits_nicer$ID2)$data 
+head(wox_dot_data)
+```
+
+
+```{r}
+wox_dot <- wox_dot_data %>% 
+  full_join(WOX_hits_nicer, by = c("features.plot" = "ID2")) %>% 
+  filter(is.na(id) == F) |> 
+  ggplot(aes(y = y, x = id)) +
+  geom_point(aes(size = pct.exp, fill = avg.exp.scaled), shape = 21, color = "white") +
+  # scale_fill_viridis(option = "A", begin = 0, end = 0.9) +
+  scale_fill_gradientn(colors = c("grey90", brewer.pal(n = 9, "YlGnBu")), breaks = c(0, 2)) +
+  scale_y_continuous(breaks = seq(from = 0, to = 81, by = 1)) +
+  scale_size(breaks = c(5, 15)) +
+  guides(size = guide_legend(override.aes = list(fill = "grey40"), order = 1)) +
+  labs(x = "Cluster",
+       y = NULL, 
+       fill = "Avg Exp",
+       size = "% Exp") +
+  theme_classic() +
+  theme(text = element_text(color = "black"),
+        axis.text = element_text(color = "black"),
+        axis.text.y.left = element_blank(),
+        legend.key.width = unit(0.7, "lines"),
+        legend.key.height = unit(0.7, "lines"),
+        strip.background = element_blank(),
+        strip.text.y.right = element_text(face = "italic", angle = 0, hjust = 0.5),
+        legend.position = "top",
+        legend.box = "horizontal",
+        panel.grid.major.y = element_line(color = "grey90")
+  )
+
+wox_dot
+```
+```{r}
+wrap_plots(
+  wox_tree_nice_plot2 + 
+   scale_y_continuous(breaks = seq(from = 1, to = 81, by = 1), limits = c(1, 81)) + 
+    theme(#legend.direction = "vertical",
+          legend.position = "top"), 
+  wox_dot + 
+    scale_y_continuous(breaks = seq(from = 1, to = 81, by = 1), limits = c(1, 81)), 
+  KDA_sub_color_strip +
+    guides(fill = guide_legend(nrow = 4), order = 1) +
+         theme(legend.title.position = "top"), 
+  design = c("AB
+              #C"), 
+  heights = c(1, 0.01),
+  widths = c(1.2, 1)
+)  
+
+ggsave("../Results/R_output/wox_dot_tree.svg", height = 11, width = 8)
+ggsave("../Results/R_output/wox_dot_tree.png", height = 11, width = 8)
+```
+
+# Lec1 hits
+```{r}
+lec1_hits <- read_delim("../Results/R_output/lec1_tip_coordinates.txt", delim = "\t")
+head(lec1_hits)
+```
+
+```{r}
+lec1_hits <- lec1_hits %>% 
+  #filter(str_detect(X1, "Kalda")) %>% 
+  mutate(v1_locus =  label_3)
+
+head(lec1_hits)
+```
+
+```{r}
+lec1_hits_nicer <- repr_locus_nice %>% 
+  select(ID2, v1_ID, v1_locus) %>% 
+  right_join(lec1_hits, by = "v1_locus")  |> 
+  mutate(ID2 = case_when(
+    is.na(ID2) ~ label_2, 
+    T ~ ID2
+  ))
+
+lec1_hits_nicer
+```
+
+## Plot 
+```{r}
+lec1_dot_data <- DotPlot(KDA_sub, features = lec1_hits_nicer$ID2)$data 
+head(lec1_dot_data)
+```
+
+
+```{r}
+lec1_dot <- lec1_dot_data %>% 
+  full_join(lec1_hits_nicer, by = c("features.plot" = "ID2")) %>% 
+  filter(is.na(id) == F) |> 
+  ggplot(aes(y = y, x = id)) +
+  geom_point(aes(size = pct.exp, fill = avg.exp.scaled), shape = 21, color = "white") +
+  # scale_fill_viridis(option = "A", begin = 0, end = 0.9) +
+  scale_fill_gradientn(colors = c("grey90", brewer.pal(n = 9, "YlGnBu")), breaks = c(0, 2)) +
+  scale_y_continuous(breaks = seq(from = 0, to = 41, by = 1)) +
+  scale_size(breaks = c(10, 40)) +
+  guides(size = guide_legend(override.aes = list(fill = "grey40"), order = 1)) +
+  labs(x = "Cluster",
+       y = NULL, 
+       fill = "Avg Exp",
+       size = "% Exp") +
+  theme_classic() +
+  theme(text = element_text(color = "black"),
+        axis.text = element_text(color = "black"),
+        axis.text.y.left = element_blank(),
+        legend.key.width = unit(0.7, "lines"),
+        legend.key.height = unit(0.7, "lines"),
+        strip.background = element_blank(),
+        strip.text.y.right = element_text(face = "italic", angle = 0, hjust = 0.5),
+        legend.position = "top",
+        legend.box = "horizontal",
+        panel.grid.major.y = element_line(color = "grey90")
+  )
+
+lec1_dot
+```
+```{r}
+wrap_plots(
+  lec1_tree_nice_plot + 
+   scale_y_continuous(breaks = seq(from = 1, to = 41, by = 1), limits = c(1, 41)) + 
+    theme(#legend.direction = "vertical",
+          legend.position = "top"), 
+  lec1_dot + 
+    scale_y_continuous(breaks = seq(from = 1, to = 41, by = 1), limits = c(1, 41)), 
+  KDA_sub_color_strip +
+    guides(fill = guide_legend(nrow = 4), order = 1) +
+         theme(legend.title.position = "top"), 
+  design = c("AB
+              #C"), 
+  heights = c(1, 0.01),
+  widths = c(1.2, 1)
+)  
+
+ggsave("../Results/R_output/lec1_dot_tree.svg", height = 7, width = 8)
+ggsave("../Results/R_output/lec1_dot_tree.png", height = 7, width = 8)
+```
+
+
+
+
+
+
 # Check leaf-expressed TFs
 Only using haplotype b 
 ```{r}

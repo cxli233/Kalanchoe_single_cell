@@ -69,7 +69,7 @@ wox_tree_nice <- full_join(
 )
 ```
 
-# Plot 
+## Plot 
 ```{r}
 wox_tree_nice %>% 
   ggtree(
@@ -92,5 +92,206 @@ wox_tree_nice %>%
 
 ggsave("../Results/R_output/wox_tree.svg", height = 10, width = 8)
 ggsave("../Results/R_output/wox_tree.png", height = 10, width = 8)
+```
+```{r}
+wox_tree_nice_plot2 <- wox_tree_nice %>% 
+  ggtree(
+    # layout = "circular"
+  ) +
+  geom_tippoint(aes(color = species), size = 3) +
+  geom_tiplab(aes(label = label_3), size = 3, fontface = "italic",
+              align = T) +
+  geom_nodelab(aes(
+                  subset = label >= 0.7, 
+                  label = label),
+               size = 2, geom = "text", hjust = 1.3, vjust = -0.75) +
+  scale_color_manual(values = c(brewer.pal(8, "Set2")[c(1, 2, 4)])) +
+  labs(color = "species") +
+  scale_x_continuous(limits = c(0, 5)) +
+  # theme_tree2() +
+  theme(
+   legend.position = "top",
+   legend.text = element_text(face = "italic", size = 10)
+  ) 
+
+wox_tree_nice_plot2
+```
+```{r}
+wox_tip_coordinates <- wox_tree_nice_plot2$data |> 
+  as.data.frame() |> 
+  filter(isTip == T)
+
+write_delim(wox_tip_coordinates, "../Results/R_output/wox_tip_coordinates.txt", delim = "\t")
+```
+
+# PLT tree
+```{r}
+plt_tree <- read.tree("../Results/Phylogeny/AT3G20840.1.nwk")
+plt_tree
+```
+ 
+
+```{r}
+Tip_table_plt <- data.frame(
+  label = plt_tree$tip.label
+) %>% 
+  mutate(label_2 = case_when(
+    str_detect(label, "^AT") ~ str_sub(label, start = 1, end = 9),
+    T ~ str_remove_all(label, "\\.\\d+$")
+  )) %>% 
+  mutate(label_3 = case_when(
+    str_detect(label, "AT3G20840") ~ "AtPLT1", 
+    str_detect(label, "AT1G51190") ~ "AtPLT2",
+    str_detect(label, "AT5G17430") ~ "AtPLT4/AtBBM",
+    str_detect(label, "AT5G10510") ~ "AtPLT3/AtAIL6",
+    str_detect(label, "AT5G57390") ~ "AtPLT5/AtAIL5",
+    str_detect(label, "AT1G72570") ~ "AtAIL1",
+    str_detect(label, "AT5G65510") ~ "AtPLT7/AtAIL7",
+    T ~ str_remove_all(label, "\\.\\d+$")
+  )) %>%
+  mutate(species = case_when(
+    str_detect(label, "^AT") ~ "A. thaliana",
+    T ~ "K. daigremontiana"
+  ))
+  
+Tip_table_plt
+```
+
+```{r}
+plt_tree_nice <- full_join(
+  plt_tree, Tip_table_plt, by = "label"
+)
+```
+
+## Plot
+```{r}
+plt_tree_nice_plot <- plt_tree_nice %>% 
+  ggtree(
+    # layout = "circular"
+  ) +
+  geom_tippoint(aes(color = species), size = 3) +
+  geom_tiplab(aes(label = label_3), size = 3, fontface = "italic") +
+  geom_nodelab(aes(
+                  subset = label >= 0.7, 
+                  label = label),
+               size = 2, geom = "text", hjust = 1.3, vjust = -0.75) +
+  scale_color_manual(values = c(brewer.pal(8, "Set2")[c(1, 2, 4)])) +
+  labs(color = "species") +
+  scale_x_continuous(limits = c(0, 4)) +
+  # theme_tree2() +
+  theme(
+   legend.position = c(0.7, 0.2),
+   legend.text = element_text(face = "italic", size = 10)
+  ) 
+plt_tree_nice_plot
+ggsave("../Results/R_output/plt_tree.svg", height = 10, width = 8)
+ggsave("../Results/R_output/plt_tree.png", height = 10, width = 8)
+```
+
+```{r}
+plt_tip_coordinates <- plt_tree_nice_plot$data |> 
+  as.data.frame() |> 
+  filter(isTip == T)
+
+write_delim(plt_tip_coordinates, "../Results/R_output/plt_tip_coordinates.txt", delim = "\t")
+```
+
+```{r}
+plt_tree_nice_plot2 <- plt_tree_nice %>% 
+  ggtree(
+    # layout = "circular"
+  ) +
+  geom_tippoint(aes(color = species), size = 3) +
+  geom_tiplab(aes(label = label_3), size = 3, fontface = "italic", 
+              align = T, linetype = "dotted") +
+  geom_nodelab(aes(
+                  subset = label >= 0.7, 
+                  label = label),
+               size = 2, geom = "text", hjust = 1.3, vjust = -0.75) +
+  scale_color_manual(values = c(brewer.pal(8, "Set2")[c(1, 2, 4)])) +
+  labs(color = "species") +
+  scale_x_continuous(limits = c(0, 4)) +
+  # theme_tree2() +
+  theme(
+   legend.position = "bottom",
+   legend.text = element_text(face = "italic", size = 10)
+  ) 
+plt_tree_nice_plot2
+ 
+```
+
+# LEC1 tree
+```{r}
+lec1_tree <- read.tree("../Results/Phylogeny/AT1G21970.1_kda/runs/20261107_2033/genes_alignments_trees/AT1G21970.1.nwk")
+lec1_tree
+```
+
+```{r}
+Tip_table_lec1 <- data.frame(
+  label = lec1_tree$tip.label
+) %>% 
+  mutate(label_2 = case_when(
+    str_detect(label, "^AT") ~ str_sub(label, start = 1, end = 9),
+    T ~ str_remove_all(label, "\\.\\d+$")
+  )) %>% 
+  mutate(label_3 = case_when(
+    str_detect(label, "AT5G47670") ~ "AtLEC1-like", 
+    str_detect(label, "AT1G21970") ~ "AtLEC1",
+    str_detect(label, "AT5G08190") ~ "AtNF-YB12",
+    str_detect(label, "AT2G38880") ~ "AtNF-YB1",
+    str_detect(label, "AT3G53340") ~ "AtNF-YB10",
+    str_detect(label, "AT2G37060") ~ "AtNF-YB8",
+    str_detect(label, "AT1G09030") ~ "AtNF-YB4",
+    str_detect(label, "AT2G47810") ~ "AtNF-YB5",
+    str_detect(label, "AT2G13570") ~ "AtNF-YB7",
+    str_detect(label, "AT5G47640") ~ "AtNF-YB2",
+    str_detect(label, "AT4G14540") ~ "AtNF-YB3",
+    T ~ str_remove_all(label, "\\.\\d+$")
+  )) %>%
+  mutate(species = case_when(
+    str_detect(label, "^AT") ~ "A. thaliana",
+    T ~ "K. daigremontiana"
+  ))
+  
+Tip_table_lec1
+```
+
+
+```{r}
+lec1_tree_nice <- full_join(
+  lec1_tree, Tip_table_lec1, by = "label"
+)
+```
+
+# Plot
+```{r}
+lec1_tree_nice_plot <- lec1_tree_nice %>% 
+  ggtree(
+    # layout = "circular"
+  ) +
+  geom_tippoint(aes(color = species), size = 3) +
+  geom_tiplab(aes(label = label_3), size = 3, fontface = "italic",
+              align = T) +
+  geom_nodelab(aes(
+                  subset = label >= 0.7, 
+                  label = label),
+               size = 2, geom = "text", hjust = 1.3, vjust = -0.75) +
+  scale_color_manual(values = c(brewer.pal(8, "Set2")[c(1, 2, 4)])) +
+  labs(color = "species") +
+  scale_x_continuous(limits = c(0, 4)) +
+ # theme_tree2() +
+  theme(
+   legend.position = "top",
+   legend.text = element_text(face = "italic", size = 10)
+  ) 
+
+lec1_tree_nice_plot
+```
+```{r}
+lec1_tip_coordinates <- lec1_tree_nice_plot$data |> 
+  as.data.frame() |> 
+  filter(isTip == T)
+
+write_delim(lec1_tip_coordinates, "../Results/R_output/lec1_tip_coordinates.txt", delim = "\t")
 ```
 
